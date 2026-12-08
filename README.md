@@ -103,11 +103,15 @@ jobs:
               "title": "My project benchmarks",
               "links": [{ "label": "Documentation", "url": "../" }]
             }
+      # Named per attempt, so a failed deploy can be re-run.
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs/public
+          name: github-pages-${{ github.run_attempt }}
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 ```
 
 The benchmark workflow then deploys the site after each run it records, so the dashboard shows the
