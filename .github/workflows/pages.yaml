@@ -63,9 +63,14 @@ jobs:
           benchmark-data-dir-path: ${{ inputs.benchmark-data-dir-path }}
           settings: ${{ inputs.settings }}
           allow-missing-history: ${{ inputs.allow-missing-history }}
+      # A run keeps the artifacts of all its attempts, and the deploy refuses a name it finds twice,
+      # so each attempt uploads under its own name and a failed deploy can be re-run.
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+          name: benchtrail-pages-${{ github.run_attempt }}
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: benchtrail-pages-${{ github.run_attempt }}
