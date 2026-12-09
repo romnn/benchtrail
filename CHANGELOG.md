@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A long value, such as a count of instructions, no longer runs into the column beside it.** The
+  readout's and the movers table's number columns are as wide as their widest value.
+
 ## v0.5.3
 
 - **The Pages workflow retries a deploy that cannot find its artifact yet.** It waits 30 seconds
