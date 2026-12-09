@@ -3,6 +3,8 @@ current_version = "0.5.2"
 commit = true
 tag = true
 message = "chore(release): bump version to {new_version}"
+# The release moves the Unreleased entries under its own heading before the bump.
+additional_files = ["CHANGELOG.md"]
 
 # The README's examples pin the release they document, and the Pages workflow pins the action of
 # its own release, since a called workflow cannot name the release it was called at.
