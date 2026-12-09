@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.5.3
+
 - **The Pages workflow retries a deploy that cannot find its artifact yet.** It waits 30 seconds
   and deploys once more, since the artifact service can list a fresh upload a few seconds late.
 
