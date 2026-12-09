@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changeParts, displayUnit, formatTick, formatValue } from "../site/benchtrail/core/format.js";
+import { changeParts, displayUnit, formatTick, formatValue, headingNote } from "../site/benchtrail/core/format.js";
 import { parseUnit, unitFactor } from "../site/benchtrail/core/units.js";
 
 test("units in one family convert into each other, and others stay as recorded", () => {
@@ -24,6 +24,13 @@ test("a value reads in the step that keeps it at one or more", () => {
   assert.equal(displayUnit("s", 900).label, "min");
   // Bare bytes read in IEC steps.
   assert.equal(formatValue(1536, "B"), "1.50 KiB");
+});
+
+test("a heading names the unit and which way is better, leaving out a unit that repeats the name", () => {
+  assert.equal(headingNote({ label: "Wall time", direction: "lower" }, "ms"), "ms, lower is better");
+  // A unit equal to the name, whatever its case, would read twice.
+  assert.equal(headingNote({ label: "Instructions", direction: "lower" }, "instructions"), "lower is better");
+  assert.equal(headingNote({ label: "Throughput", direction: "unknown" }, "ops/s"), "ops/s, direction unknown");
 });
 
 test("neighbouring ticks never read the same", () => {
