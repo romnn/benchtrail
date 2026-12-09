@@ -2,7 +2,7 @@
 // of its lines; or, for many lines, the movers table that ranks them.
 // On the overview, each chart's title opens the chart's own page, which shows it alone and large.
 
-import { groupMagnitude, lineOption, markers } from "../core/chart-option.js";
+import { groupMagnitude, lineOption, markers, sparkRange } from "../core/chart-option.js";
 import { BASELINE_RUNS, relative } from "../core/detect.js";
 import { changeParts, displayUnit, formatDate, formatValue, headingNote } from "../core/format.js";
 import { urlText } from "../core/identity.js";
@@ -415,9 +415,7 @@ export function chartsRegion(page) {
   function sparkline(values, kind) {
     const width = 120;
     const height = 24;
-    const measured = values.filter((v) => v !== null);
-    const lo = Math.min(...measured);
-    const hi = Math.max(...measured);
+    const { lo, hi } = sparkRange(values, page.config.threshold);
     const y = (v) => (hi === lo ? height / 2 : height - 2 - ((v - lo) / (hi - lo)) * (height - 4));
     const x = (i) => (values.length === 1 ? width / 2 : (i / (values.length - 1)) * width);
     let d = "";
