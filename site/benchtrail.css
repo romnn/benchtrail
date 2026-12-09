@@ -615,17 +615,18 @@ main {
 }
 
 /* Readout under each chart: one row per line, at the hovered or selected run.
-   Fixed column widths and tabular digits keep every row in place while the numbers change. */
+   The number columns are as wide as their widest cell, and the label takes the rest. */
 
 .readout-table {
   width: 100%;
   margin-top: 8px;
-  table-layout: fixed;
   font-size: 13px;
 }
 
-.readout-table col.num {
-  width: 6.5em;
+/* Rows that only size the columns: a collapsed row counts towards the column widths but is not
+   drawn. */
+.readout-sizer tr {
+  visibility: collapse;
 }
 
 .readout-table td {
@@ -633,7 +634,11 @@ main {
   padding-bottom: 7px;
 }
 
+/* A zero max-width lets the label shrink below its text and truncate, while the full width leaves
+   the number columns at their content. */
 .readout-table td:first-child {
+  width: 100%;
+  max-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--ink-2);
@@ -1384,10 +1389,6 @@ a.wide-toggle {
     padding-left: 16px;
   }
 
-  .readout-table col.num {
-    width: 5.5em;
-  }
-
   .run-facts {
     padding-left: 0;
   }
@@ -1485,16 +1486,7 @@ a.wide-toggle {
 
 .movers-table {
   width: 100%;
-  table-layout: fixed;
   font-size: 13px;
-}
-
-.movers-table col.spark {
-  width: 140px;
-}
-
-.movers-table col.num {
-  width: 8em;
 }
 
 .movers-table tbody tr {
@@ -1505,7 +1497,10 @@ a.wide-toggle {
   background: var(--hover);
 }
 
+/* As in the readout, the label truncates and the number columns keep their content's width. */
 .movers-table td:first-child {
+  width: 100%;
+  max-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1540,18 +1535,9 @@ a.wide-toggle {
 }
 
 @media (max-width: 720px) {
-  .movers-table col.spark,
   .movers-table td.spark-cell,
   .movers-table thead th:nth-child(2) {
     display: none;
-  }
-
-  .movers-table col.spark {
-    width: 0;
-  }
-
-  .movers-table col.num {
-    width: 5.5em;
   }
 
   .movers-table .shifts {

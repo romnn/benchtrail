@@ -4,7 +4,7 @@
 
 import { groupMagnitude, lineOption, markers } from "../core/chart-option.js";
 import { BASELINE_RUNS, relative } from "../core/detect.js";
-import { displayUnit, formatDate, formatValue } from "../core/format.js";
+import { changeParts, displayUnit, formatDate, formatValue } from "../core/format.js";
 import { urlText } from "../core/identity.js";
 import { only } from "../core/selection.js";
 import { chartId, judge, rankMovers } from "../core/view.js";
@@ -30,11 +30,64 @@ const MOVERS_PAGE = 30;
  * @property {HTMLElement} note
  * @property {HTMLElement} readout
  * @property {any[]} [readoutItems]
+ * @property {ReadoutColumn[]} [readoutColumns]
  * @property {Array<Array<number | null>>} [plotted]
  * @property {boolean} [log]
  * @property {{ interval: number | null }} [scale]
  */
 /** @typedef {import("../chart-runtime.js").Chart & MetricChartFields} MetricChart */
+
+/**
+ * @typedef {string | { ratio: number | null, kind: import("../core/detect.js").Judgement }} ReadoutContent
+ * @typedef {object} ReadoutColumn
+ * @property {HTMLElement} head
+ * @property {string} [class]
+ * @property {(line: import("../core/view.js").Line, i: number) => ReadoutContent} cell
+ */
+
+/** @param {ReadoutContent} content */
+function readoutCell(content) {
+  return typeof content === "string" ? content : changeElement(content.ratio, content.kind);
+}
+
+// The readout keeps each column as wide as the widest cell any run can put in it, so the columns
+// hold still as the hovered run changes and a long value never runs into its neighbor.
+// Collapsed rows hold one cell of every width a column can take: they count towards the column
+// widths but take no space.
+// Digits share one width in tabular figures, so cells that differ only in their digits are equally
+// wide and one of them stands for all.
+/**
+ * @param {ReadoutColumn[]} columns
+ * @param {import("../core/view.js").Line[]} lines
+ */
+function readoutSizer(columns, lines) {
+  const widths = columns.map((column) => {
+    /** @type {Map<string, ReadoutContent>} */
+    const shapes = new Map();
+    for (const line of lines) {
+      for (const i of line.points) {
+        const content = column.cell(line, i);
+        shapes.set(readoutShape(content), content);
+      }
+    }
+    return [...shapes.values()];
+  });
+  const rows = Math.max(0, ...widths.map((contents) => contents.length));
+  return h(
+    "tfoot",
+    { class: "readout-sizer", "aria-hidden": "true" },
+    ...Array.from({ length: rows }, (_, r) =>
+      h("tr", {}, h("td"), ...widths.map((contents, c) => h("td", { class: columns[c].class }, r < contents.length ? readoutCell(contents[r]) : null))),
+    ),
+  );
+}
+
+/** @param {ReadoutContent} content */
+function readoutShape(content) {
+  if (typeof content === "string") return content.replace(/\d/g, "0");
+  const { text, arrow } = changeParts(content.ratio, content.kind);
+  return `${arrow ? "^" : ""}${text}`.replace(/\d/g, "0");
+}
 
 /** @param {import("./page.js").Page} page */
 export function chartsRegion(page) {
@@ -174,44 +227,20 @@ export function chartsRegion(page) {
   // hovered run, or the selected one, so the numbers sit next to the chart they belong to without an
   // overlay covering it.
   // It doubles as the chart's legend.
-  // The spread and median columns exist only when expanded, since a fixed table layout keeps the
-  // width of hidden columns.
+  // The spread and median columns exist only when expanded.
   function buildReadout(chart) {
     const open = openReadouts.has(chart.key);
     const lines = open ? chart.benches : chart.benches.slice(0, READOUT_ROWS);
     // The spread column appears only for lines that record one.
     const spread = page.link.more && chart.benches.some((line) => line.points.some((i) => line.spread(i)));
+    const columns = readoutColumns(chart.metric, spread);
+    chart.readoutColumns = columns;
     chart.readoutItems = lines.map((line) => {
-      const cells = { value: h("td", { class: "readout-value" }), change: h("td"), spread: h("td"), median: h("td") };
-      const row = h(
-        "tr",
-        {},
-        h("td", { class: "readout-label", title: line.label }, lineKey(line.style), line.style.label),
-        cells.value,
-        cells.change,
-        spread ? cells.spread : null,
-        page.link.more ? cells.median : null,
-      );
+      const cells = columns.map((column) => h("td", { class: column.class }));
+      const row = h("tr", {}, h("td", { class: "readout-label", title: line.label }, lineKey(line.style), line.style.label), ...cells);
       return { line, cells, row };
     });
-    const cols = [h("col"), h("col", { class: "num" }), h("col", { class: "num" })];
-    if (spread) cols.push(h("col", { class: "num" }));
-    if (page.link.more) cols.push(h("col", { class: "num" }));
-    const head = page.link.more
-      ? h(
-          "thead",
-          {},
-          h(
-            "tr",
-            {},
-            h("th"),
-            h("th", {}, "Value"),
-            h("th", {}, "Change"),
-            spread ? h("th", {}, "Spread") : null,
-            h("th", { title: `Change against the median of up to ${BASELINE_RUNS} earlier runs since the last shift` }, "vs baseline"),
-          ),
-        )
-      : null;
+    const head = page.link.more ? h("thead", {}, h("tr", {}, h("th"), ...columns.map((column) => column.head))) : null;
     const rest = chart.benches.length - READOUT_ROWS;
     const toggle =
       rest > 0
@@ -232,28 +261,53 @@ export function chartsRegion(page) {
         : null;
     chart.readout.replaceChildren(
       ...[
-        h("table", { class: "readout-table" }, h("colgroup", {}, ...cols), head, h("tbody", {}, ...chart.readoutItems.map((item) => item.row))),
+        h("table", { class: "readout-table" }, head, h("tbody", {}, ...chart.readoutItems.map((item) => item.row)), readoutSizer(columns, lines)),
         toggle,
       ].filter(Boolean),
     );
   }
 
+  // The readout's number columns, each giving a line's cell at a run: text, or a change drawn with
+  // its arrow.
+  /**
+   * @param {import("../core/history.js").Metric} metric
+   * @param {boolean} spread
+   * @returns {ReadoutColumn[]}
+   */
+  function readoutColumns(metric, spread) {
+    /** @type {ReadoutColumn[]} */
+    const columns = [
+      {
+        head: h("th", {}, "Value"),
+        class: "readout-value",
+        cell: (line, i) => {
+          const value = line.value(i);
+          return value === null ? "–" : formatValue(value, line.unit);
+        },
+      },
+      { head: h("th", {}, "Change"), cell: (line, i) => ({ ratio: line.change(i), kind: line.judgement(i) }) },
+    ];
+    if (spread) columns.push({ head: h("th", {}, "Spread"), cell: (line, i) => line.spread(i) ?? "–" });
+    if (page.link.more) {
+      columns.push({
+        head: h("th", { title: `Change against the median of up to ${BASELINE_RUNS} earlier runs since the last shift` }, "vs baseline"),
+        cell: (line, i) => {
+          const value = line.value(i);
+          const base = line.detectionBaseline(i);
+          const ratio = value !== null && base ? relative(value, base) : null;
+          return { ratio, kind: judge(metric, ratio, page.config.threshold) };
+        },
+      });
+    }
+    return columns;
+  }
+
   function updateReadouts(run) {
     for (const chart of charts) {
-      for (const { line, cells } of chart.readoutItems ?? []) {
-        const value = line.value(run.index);
-        const change = line.change(run.index);
-        const kind = line.judgement(run.index);
-        cells.value.textContent = value === null ? "–" : formatValue(value, line.unit);
-        cells.change.replaceChildren(changeElement(change, kind));
+      for (const { line, cells, row } of chart.readoutItems ?? []) {
+        for (const [c, column] of chart.readoutColumns.entries()) cells[c].replaceChildren(readoutCell(column.cell(line, run.index)));
         // A row whose run regressed or improved is emphasized, so the lines that moved stand out.
-        cells.value.parentElement.dataset.verdict = kind;
-        if (page.link.more) {
-          const base = line.detectionBaseline(run.index);
-          const vsBase = value !== null && base ? relative(value, base) : null;
-          cells.spread.textContent = line.spread(run.index) ?? "–";
-          cells.median.replaceChildren(changeElement(vsBase, judge(chart.metric, vsBase, page.config.threshold)));
-        }
+        row.dataset.verdict = line.judgement(run.index);
       }
     }
   }
@@ -334,7 +388,6 @@ export function chartsRegion(page) {
     const table = h(
       "table",
       { class: "movers-table" },
-      h("colgroup", {}, h("col"), h("col", { class: "spark" }), h("col", { class: "num" }), h("col", { class: "num" }), h("col", { class: "num" })),
       h("thead", {}, h("tr", {}, h("th", {}, span), h("th"), h("th", {}, "Latest"), h("th", {}, "Net change"), h("th"))),
       h("tbody", {}, ...body),
     );

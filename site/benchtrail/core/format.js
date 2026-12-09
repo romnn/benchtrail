@@ -35,11 +35,15 @@ export function formatValue(value, unit) {
   return display.label ? `${text} ${display.label}` : text;
 }
 
+// One formatter per number of decimals, since building a formatter costs far more than using one
+// and every readout formats each run's value to size its columns.
+const NUMBER_FORMATS = [0, 1, 2, 3].map((digits) => new Intl.NumberFormat(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }));
+
 /** @param {number} x */
 function formatNumber(x) {
   const abs = Math.abs(x);
   const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : abs >= 1 ? 2 : 3;
-  return x.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return NUMBER_FORMATS[digits].format(x);
 }
 
 // A tick label with as many decimals as the tick step needs, so neighbouring ticks never read the
