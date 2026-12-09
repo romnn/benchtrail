@@ -25,6 +25,18 @@ export function displayUnit(unit, magnitude) {
   return { label: chosen[0] + parsed.tail, factor: parsed.size / chosen[1] };
 }
 
+// The note after a metric's name in a heading: the unit its values read in, and which way is
+// better.
+// A unit that only repeats the name, as `instructions` does after "Instructions", is left out.
+/**
+ * @param {{ label: string, direction: string }} metric
+ * @param {string} unit
+ */
+export function headingNote(metric, unit) {
+  const direction = metric.direction === "higher" ? "higher is better" : metric.direction === "lower" ? "lower is better" : "direction unknown";
+  return unit.toLowerCase() === metric.label.toLowerCase() ? direction : `${unit}, ${direction}`;
+}
+
 /**
  * @param {number} value
  * @param {string} unit

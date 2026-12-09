@@ -4,7 +4,7 @@
 
 import { groupMagnitude, lineOption, markers } from "../core/chart-option.js";
 import { BASELINE_RUNS, relative } from "../core/detect.js";
-import { changeParts, displayUnit, formatDate, formatValue } from "../core/format.js";
+import { changeParts, displayUnit, formatDate, formatValue, headingNote } from "../core/format.js";
 import { urlText } from "../core/identity.js";
 import { only } from "../core/selection.js";
 import { chartId, judge, rankMovers } from "../core/view.js";
@@ -181,7 +181,7 @@ export function chartsRegion(page) {
           h(
             "section",
             { class: "metric-group" },
-            h("h2", {}, group.metric.label, " ", h("span", { class: "note" }, `${groupUnitLabel(shared, group)}, ${directionText(group.metric)}`)),
+            h("h2", {}, group.metric.label, " ", h("span", { class: "note" }, headingNote(group.metric, groupUnitLabel(shared, group)))),
             h("div", { class: "multiples" }, ...group.cells.map((cell) => charts.find((chart) => chart.key === cell.key).card)),
           ),
         ),
@@ -205,7 +205,7 @@ export function chartsRegion(page) {
       chart.log = log;
       chart.scale = scale;
       renderTitle(chart, charted);
-      chart.note.textContent = faceted ? "" : `${unitLabel}, ${directionText(chart.metric)}`;
+      chart.note.textContent = faceted ? "" : headingNote(chart.metric, unitLabel);
       buildReadout(chart);
       chart.instance.setOption(option, { notMerge: true });
       chart.instance.resize();
@@ -445,12 +445,6 @@ export function chartsRegion(page) {
     const dimensions = new Map(page.view.pivot.facet.map((key) => [key, only([urlText(line.dims[key])])]));
     page.dispatch({ type: "focus", metrics: page.view.metrics.length > 1 ? only([line.metric.slug]) : null, dimensions });
     document.querySelector(".charts-area")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  function directionText(metric) {
-    if (metric.direction === "higher") return "higher is better";
-    if (metric.direction === "lower") return "lower is better";
-    return "direction unknown";
   }
 
   function groupUnitLabel(shared, group) {

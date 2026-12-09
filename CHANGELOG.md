@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A chart's heading no longer repeats a unit that equals the metric's name.** "Instructions"
+  reads "lower is better" rather than "instructions, lower is better".
+
 ## v0.5.4
 
 - **A metric's `"stable": false` setting keeps its changes out of the verdicts.** The trail, the
