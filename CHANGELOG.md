@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A Movers sparkline fills its height only when its line moved by at least the threshold.**
+  Sub-percent jitter draws nearly flat instead of as a full-height zigzag.
+
 - **A chart's heading no longer repeats a unit that equals the metric's name.** "Instructions"
   reads "lower is better" rather than "instructions, lower is better".
 

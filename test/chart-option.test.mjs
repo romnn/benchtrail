@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lineOption, trailOption, yRange } from "../site/benchtrail/core/chart-option.js";
+import { lineOption, sparkRange, trailOption, yRange } from "../site/benchtrail/core/chart-option.js";
 import { readConfig, suiteSettings } from "../site/benchtrail/core/config.js";
 import { buildSuite } from "../site/benchtrail/core/history.js";
 import { parseLink } from "../site/benchtrail/core/link.js";
@@ -87,4 +87,15 @@ test("the trail stands a bar at each run that shifted, and a tick at every other
   // Runs before a baseline fills, from the start or after the shift, have no judgement.
   assert.equal(ticks.data[3], null);
   assert.equal(ticks.data[14], null);
+});
+
+test("a sparkline spans at least the change threshold, so jitter below it stays nearly flat", () => {
+  // Values that move 0.2% get a range of 5% around their middle, so they fill a twenty-fifth of it.
+  const jitter = sparkRange([1000, 1002, 1000, null, 1001], 0.05);
+  assert.ok(Math.abs(jitter.lo - 975.975) < 1e-9 && Math.abs(jitter.hi - 1026.025) < 1e-9);
+  // A 15% step is wider than the threshold and keeps its own range.
+  assert.deepEqual(sparkRange([100, 100, 115], 0.05), { lo: 100, hi: 115 });
+  // Values around zero have no relative size, and a flat line keeps an empty range.
+  assert.deepEqual(sparkRange([-1, 1], 0.05), { lo: -1, hi: 1 });
+  assert.deepEqual(sparkRange([0, 0], 0.05), { lo: 0, hi: 0 });
 });

@@ -278,6 +278,24 @@ export function lineOption(plot, metric, benches, compact, sharedMagnitude = nul
   return { option, unitLabel, plotted, log, scale };
 }
 
+// A sparkline's value range: its values' own, widened around their middle to at least `threshold`
+// of it, so a line fills its height only when it moved by a change that counts, and jitter below
+// that stays nearly flat.
+// Values around zero have no relative size, so they keep their own range.
+/**
+ * @param {ReadonlyArray<number | null>} values
+ * @param {number} threshold the smallest relative change that counts
+ * @returns {{ lo: number, hi: number }}
+ */
+export function sparkRange(values, threshold) {
+  const measured = values.filter((v) => v !== null);
+  const lo = Math.min(...measured);
+  const hi = Math.max(...measured);
+  const mid = (lo + hi) / 2;
+  const span = Math.max(hi - lo, Math.abs(mid) * threshold);
+  return { lo: mid - span / 2, hi: mid + span / 2 };
+}
+
 // The value axis range for the runs inside the zoom window, rounded to a readable step, so zooming
 // in magnifies the lines instead of keeping the whole history's range.
 /**
