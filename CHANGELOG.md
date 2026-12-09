@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.5.5
+
 - **Benchmarks that share a label are told apart by the values that differ between them.** The
   series of a `splitEnvironment` split read as `module compile (wasm) (EPYC 7763)` rather than
   all with the same recorded name.
