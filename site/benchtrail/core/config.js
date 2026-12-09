@@ -8,6 +8,7 @@ import { RANGES, SMOOTHING } from "./link.js";
  * A metric's settings.
  * `order` places its charts, lower first; `splitEnvironment` and `ignoreEnvironment` replace the
  * suite's lists for this metric alone.
+ * `stable: false` keeps the metric's changes out of the change timeline and the movers table.
  * @typedef {object} MetricSettings
  * @property {string} [label]
  * @property {"lower" | "higher"} [direction]
@@ -15,6 +16,7 @@ import { RANGES, SMOOTHING } from "./link.js";
  * @property {number} [order]
  * @property {string[]} [splitEnvironment]
  * @property {string[]} [ignoreEnvironment]
+ * @property {boolean} [stable]
  */
 
 /**
@@ -212,6 +214,9 @@ function readSettings(raw, at, report) {
             } else if (field === "splitEnvironment" || field === "ignoreEnvironment") {
               const names = environmentNames(given, [...where, field], report);
               if (names) checked[field] = names;
+            } else if (field === "stable") {
+              if (typeof given === "boolean") checked.stable = given;
+              else report([...where, field], "must be true or false");
             } else report([...where, field], "is not a metric setting");
           }
           return checked;

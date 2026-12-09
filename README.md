@@ -222,8 +222,10 @@ The remaining keys apply to every suite at the top level, or to one suite under 
   An environment name the line's metric splits by reads as `unknown` where it was not recorded; a
   template that names anything else the line lacks gives way to its color and dash values.
 - `metrics` maps a metric id to `{ "label", "direction": "lower" | "higher", "unit", "order",
-  "splitEnvironment", "ignoreEnvironment" }`.
+  "splitEnvironment", "ignoreEnvironment", "stable" }`.
   Charts follow `order`, lower first, then the order the metrics first appear in.
+  `"stable": false` marks a metric too noisy to judge changes by; see
+  [Stable metrics](#stable-metrics).
   A metric's own `splitEnvironment` or `ignoreEnvironment` list replaces the suite's for that
   metric alone, such as an instruction count that does not depend on the CPU the times split by:
   `{ "instructions": { "order": 0, "splitEnvironment": [], "ignoreEnvironment": ["cpu"] } }`.
@@ -350,6 +352,40 @@ that started it, and a lone outlier that returns to normal is never marked.
 Each of those runs must also lie beyond all but one of the earlier values, so noise that alternates
 between a few levels does not read as a change.
 A change at one of the last two runs is shown as unconfirmed until later runs confirm it.
+
+### Stable metrics
+
+A metric is stable when it repeats from run to run as long as the code does not change.
+Only stable metrics count towards a run's verdict: the trail of changes at the top of the page,
+the Changes list, the regressions and improvements the run bar counts, and the Movers table.
+Every metric is stable unless its settings say `"stable": false`.
+
+Whether a metric is stable depends on how it is measured:
+
+- Counts from a simulator, such as the instructions Cachegrind or Callgrind count, repeat almost
+  exactly, so a shift of a few percent is a real change.
+- Wall time on GitHub's hosted runners depends on the machine a job lands on: its CPU model, its
+  load, and its neighbors.
+  Two runs of the same commit can differ by more than a real regression would, so its shifts are
+  mostly noise.
+  `splitEnvironment` on the runner's CPU model removes part of that noise, but not the rest.
+
+A dashboard that records both marks the wall time as unstable:
+
+```json
+{
+  "metrics": {
+    "instructions": { "order": 0 },
+    "wall": { "order": 1, "stable": false }
+  }
+}
+```
+
+An unstable metric keeps its charts, with its values and the shifts detected in them, so a large
+move still reads there; it only no longer counts towards the verdicts.
+When no metric in view is stable, the page shows the charts alone, without the switch to the Movers
+table, and the Changes line says that no stable metric is in view.
+Like every metric setting, `stable` can differ for one suite under `"suites"`.
 
 ## Development
 

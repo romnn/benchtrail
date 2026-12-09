@@ -15,6 +15,7 @@ test("settings that hold are kept as given", () => {
     metrics: {
       "peak rss": { label: "Peak RSS", direction: "lower", unit: "MiB" },
       instructions: { order: -1, splitEnvironment: [], ignoreEnvironment: ["cpu"] },
+      wall: { stable: false },
     },
     dimensions: { document: { label: "Document", order: 1 } },
     colorBy: "document",
@@ -32,6 +33,7 @@ test("settings that hold are kept as given", () => {
   assert.equal(settings.names.exec("okta cpu").groups.document, "okta");
   assert.deepEqual(settings.metrics.get("peak rss"), { label: "Peak RSS", direction: "lower", unit: "MiB" });
   assert.deepEqual(settings.metrics.get("instructions"), { order: -1, splitEnvironment: [], ignoreEnvironment: ["cpu"] });
+  assert.deepEqual(settings.metrics.get("wall"), { stable: false });
   assert.equal(settings.dimensions.get("document").order, 1);
   assert.deepEqual([...settings.ignoreEnvironment], ["rustc"]);
   assert.equal(settings.lineLabel, "{{document}}");
@@ -54,7 +56,7 @@ test("a value that breaks a rule is left out and reported by its path", () => {
   const config = readConfig({
     threshold: -1,
     names: "(?<broken",
-    metrics: { "peak rss": { direction: "down", color: "red", order: "first", splitEnvironment: "cpu" }, cpu: "fast" },
+    metrics: { "peak rss": { direction: "down", color: "red", order: "first", splitEnvironment: "cpu", stable: "no" }, cpu: "fast" },
     dimensions: { document: { order: "first" } },
     splitEnvironment: "cpu",
     smoothing: 7,
@@ -68,6 +70,7 @@ test("a value that breaks a rule is left out and reported by its path", () => {
     'The setting `metrics["peak rss"].color` is not a metric setting.',
     'The setting `metrics["peak rss"].order` must be a number.',
     'The setting `metrics["peak rss"].splitEnvironment` must be a list of environment names.',
+    'The setting `metrics["peak rss"].stable` must be true or false.',
     "The setting `metrics.cpu` must be an object.",
     "The setting `dimensions.document.order` must be a number.",
     "The setting `splitEnvironment` must be a list of environment names.",
