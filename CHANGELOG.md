@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.5.4
+
 - **A metric's `"stable": false` setting keeps its changes out of the verdicts.** The trail, the
   Changes list, the run bar's counts and the Movers table count only stable metrics, and a page
   without one shows its charts alone.
