@@ -1,0 +1,55 @@
+# Changelog
+
+## Unreleased
+
+- **The Pages workflow retries a deploy that cannot find its artifact yet.** It waits 30 seconds
+  and deploys once more, since the artifact service can list a fresh upload a few seconds late.
+
+## v0.5.2
+
+- **A failed Pages deploy can be re-run.** Each attempt uploads its site under a name of its own.
+
+## v0.5.1
+
+- **Environment splits apply only to metrics that record them.** A metric that never records a
+  `splitEnvironment` name leaves it out of its filters, colors and labels.
+- **`scripts/suites.mjs --remove-environment METRIC=KEY` removes an environment key from a
+  metric's recorded entries.**
+
+## v0.5.0
+
+- **Breaking: the page shows the newest 50 runs by default.** A `range` setting picks 30, 50, 100
+  or `"all"`, and a link keeps another choice as `?runs=`.
+- **A `lineLabel` setting names the lines inside a chart.**
+- **A metric's settings take an `order` and their own `splitEnvironment` and
+  `ignoreEnvironment`.**
+- **The page shows at most two charts side by side.**
+- **`scripts/suites.mjs` folds one suite of a recorded history into another, or drops a suite.**
+
+## v0.4.0
+
+- **A `splitEnvironment` setting splits benchmarks into one series per value of an environment
+  name.** Each value has its own history and change detection.
+
+## v0.3.0
+
+- **Breaking: the action and the Pages workflow read the history from its storage branch.** They
+  need no checkout of that branch, and the Pages workflow deploys only the dashboard.
+- **A `links` setting shows the project's links in the heading row.**
+- **The action reads a missing branch as missing history and retries dropped downloads and rate
+  limits.**
+
+## v0.2.0
+
+- **Breaking: the page reads its settings from `benchtrail.json` beside it.** Replacing the page on
+  an upgrade leaves them alone.
+- **`romnn/benchtrail` is a GitHub Action that installs the dashboard into the history's
+  directory.**
+- **A reusable Pages workflow deploys a history to GitHub Pages.**
+- **The page shows the settings' problems when it has nothing to draw.**
+
+## v0.1.0
+
+- **A static dashboard for github-action-benchmark histories.** It reads benchmarks as typed
+  dimensions, leads with changes, and adds smoothing, synced zoom, and pages of their own for the
+  run list and each chart.
