@@ -312,17 +312,18 @@ export function chartsRegion(page) {
     }
   }
 
-  // A chart page always shows its charts.
+  // A chart page always shows its charts, and so does a page without a stable metric to rank.
   function currentLayout() {
-    if (page.link.route.kind === "chart") return "charts";
+    if (page.link.route.kind === "chart" || page.view.judged.length === 0) return "charts";
     if (page.link.layout !== "auto") return page.link.layout;
     return page.view.lines.length > MOVERS_FROM ? "movers" : "charts";
   }
 
-  // The switch between charts and the movers table, shown once there are enough lines to need it.
+  // The switch between charts and the movers table, shown once there are enough lines to need it
+  // and a stable metric to rank.
   function renderLayoutSwitch() {
     const bar = document.getElementById("layout");
-    bar.hidden = page.link.route.kind === "chart" || page.view.lines.length <= 8;
+    bar.hidden = page.link.route.kind === "chart" || page.view.judged.length === 0 || page.view.lines.length <= 8;
     if (bar.hidden) return;
     const current = currentLayout();
     bar.replaceChildren(
@@ -354,7 +355,7 @@ export function chartsRegion(page) {
   function renderMovers(container) {
     const { first, last } = page.zoomWindow();
     const runs = page.view.runs.slice(first, last + 1);
-    const ordered = rankMovers(page.view.lines, runs, page.config.threshold);
+    const ordered = rankMovers(page.view.judged, runs, page.config.threshold);
 
     const multipleMetrics = page.view.metrics.length > 1;
     const body = ordered.slice(0, moversShown).map((row) =>

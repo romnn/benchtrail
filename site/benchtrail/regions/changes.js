@@ -6,6 +6,13 @@ import { movesElement } from "./run-elements.js";
 
 const CHANGES_SHOWN = 5;
 
+// Why the changes list is empty: every metric in view is marked unstable, no run shifted, or too few
+// runs allow a comparison yet.
+function changesNote(stable, compared) {
+  if (!stable) return "no stable metric in view";
+  return compared ? "no shifts beyond the noise" : "not enough runs to compare yet";
+}
+
 /** @param {import("./page.js").Page} page */
 export function changesRegion(page) {
   // Changes: the runs in view that regressed or improved, newest first.
@@ -49,7 +56,7 @@ export function changesRegion(page) {
             better ? h("span", { class: "change better" }, icon("down"), `${better} ${better === 1 ? "run" : "runs"} improved`) : null,
             moved ? h("span", { class: "change moved" }, `${moved} ${moved === 1 ? "run" : "runs"} shifted, direction unknown`) : null,
           )
-        : h("span", { class: "changes-counts" }, compared ? "no shifts beyond the noise" : "not enough runs to compare yet"),
+        : h("span", { class: "changes-counts" }, changesNote(page.view.judged.length > 0, compared > 0)),
     );
     if (!open) {
       container.replaceChildren(summary);

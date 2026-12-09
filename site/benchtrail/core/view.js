@@ -98,6 +98,7 @@ export const DASHES = /** @type {const} */ (["solid", "dashed", "dotted"]);
  * @property {Run[]} runs the runs in range, oldest first
  * @property {number} offset the index of the first run in range among the suite's runs
  * @property {Line[]} lines
+ * @property {Line[]} judged the lines of stable metrics, the only ones the change timeline and the movers table count
  * @property {Metric[]} metrics
  * @property {Pivot} pivot
  * @property {ChartHeading | null} chart the chart a chart page shows, or null on any other page
@@ -510,13 +511,15 @@ export function buildView(suites, link) {
   let selected = pinned.kind === "at" ? runs.findIndex((run) => run.key === pinned.key) : -1;
   if (selected < 0) selected = runs.length - 1;
 
-  const tally = tallies(lines);
+  const judged = lines.filter((line) => line.metric.stable);
+  const tally = tallies(judged);
   return {
     suite,
     section,
     runs,
     offset,
     lines,
+    judged,
     metrics,
     pivot,
     chart: scope ? chartHeading(found ? section : null, scope) : null,

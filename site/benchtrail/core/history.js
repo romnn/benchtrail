@@ -35,6 +35,7 @@ import { FAMILY_LABELS, parseUnit, unitFactor } from "./units.js";
  * What was measured, keyed by id and unit family.
  * `split` and `ignore` are the environment names it splits benchmarks by and compares runs across:
  * its own settings' lists, or the suite's.
+ * `stable` says whether its changes count in the change timeline and the movers table.
  * @typedef {object} Metric
  * @property {string} key
  * @property {string} id
@@ -48,6 +49,7 @@ import { FAMILY_LABELS, parseUnit, unitFactor } from "./units.js";
  * @property {number} order
  * @property {Set<string>} split
  * @property {Set<string>} ignore
+ * @property {boolean} stable
  */
 
 /**
@@ -536,6 +538,7 @@ function metricFor(metrics, id, unit, settings) {
       order: own?.order ?? Infinity,
       split: own?.splitEnvironment ? new Set(own.splitEnvironment) : settings.splitEnvironment,
       ignore: own?.ignoreEnvironment ? new Set(own.ignoreEnvironment) : settings.ignoreEnvironment,
+      stable: own?.stable ?? true,
     };
     metrics.set(key, metric);
   }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A metric's `"stable": false` setting keeps its changes out of the verdicts.** The trail, the
+  Changes list, the run bar's counts and the Movers table count only stable metrics, and a page
+  without one shows its charts alone.
+
 - **A long value, such as a count of instructions, no longer runs into the column beside it.** The
   readout's and the movers table's number columns are as wide as their widest value.
 

@@ -92,6 +92,34 @@ test("movers rank a line by its net change within its latest segment", () => {
   assert.equal(second.kind, "noise");
 });
 
+test("only stable metrics count in the tallies and the movers, while every metric keeps its lines", () => {
+  // Both metrics regress by 30% at run 8; wall time is marked unstable.
+  const metric = (id, i) => entry(id, i >= 8 ? 130 : 100, { metric: { id }, dimensions: { doc: "a" } });
+  const runs = Array.from({ length: 12 }, (_, i) => [metric("instructions", i), metric("wall", i)]);
+  const view = buildView(suites({ main: runs }, { metrics: { wall: { stable: false } } }), parseLink(""));
+  assert.deepEqual(
+    view.lines.map((line) => line.metric.id),
+    ["instructions", "wall"],
+  );
+  assert.deepEqual(
+    view.judged.map((line) => line.metric.id),
+    ["instructions"],
+  );
+  // The unstable metric's own regression is neither counted nor listed at its run.
+  const step = view.runs[8];
+  assert.deepEqual(view.counts(step), { worse: 1, better: 0, moved: 0, measured: 1 });
+  assert.deepEqual(
+    view.moves(step).map((move) => move.line.metric.id),
+    ["instructions"],
+  );
+
+  // With every metric unstable, nothing is judged and no run counts a change.
+  const none = buildView(suites({ main: runs }, { metrics: { instructions: { stable: false }, wall: { stable: false } } }), parseLink(""));
+  assert.equal(none.lines.length, 2);
+  assert.equal(none.judged.length, 0);
+  assert.deepEqual(none.counts(none.runs[8]), { worse: 0, better: 0, moved: 0, measured: 0 });
+});
+
 test("settling a link leaves out what follows from the data", () => {
   const settled = (/** @type {string} */ query) => formatLink(settle(DOCS, parseLink(query)));
   // The first suite stays implicit, and an unknown one falls back to it.
