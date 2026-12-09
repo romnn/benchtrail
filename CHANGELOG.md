@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Benchmarks that share a label are told apart by the values that differ between them.** The
+  series of a `splitEnvironment` split read as `module compile (wasm) (EPYC 7763)` rather than
+  all with the same recorded name.
+
 - **A Movers sparkline fills its height only when its line moved by at least the threshold.**
   Sub-percent jitter draws nearly flat instead of as a full-height zigzag.
 

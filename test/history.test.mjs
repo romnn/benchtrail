@@ -176,6 +176,26 @@ test("an environment name the settings split by makes one benchmark per value, u
   assert.deepEqual(shiftsOf(unsplit[0].history), []);
 });
 
+test("benchmarks a split leaves with one label are told apart by the values that differ", () => {
+  // The label names no CPU, so every series of the split reads "a" until the CPU is added.
+  const s = suite(pool(), { splitEnvironment: ["cpu"], label: "{{chart}}" });
+  assert.deepEqual(
+    traces(s)
+      .map((t) => t.label)
+      .sort(),
+    ["a (7763 64)", "a (9V74 80)", "a (unknown cpu)"],
+  );
+  // Benchmarks of their own ids that share a label and every dimension fall back to their names.
+  const twin = (name) => entry(name, 1, { benchmarkId: name, dimensions: { doc: "a" }, metric: { id: "time" } });
+  const named = suite([[twin("parse x"), twin("parse y")]], { label: "{{doc}}" });
+  assert.deepEqual(
+    traces(named)
+      .map((t) => t.label)
+      .sort(),
+    ["a (parse x)", "a (parse y)"],
+  );
+});
+
 test("an environment name the settings split by splits a benchmark id too", () => {
   const s = suite(pool({ benchmarkId: "run" }), { splitEnvironment: ["cpu"] });
   assert.equal(new Set(traces(s).map((t) => t.history)).size, 3);

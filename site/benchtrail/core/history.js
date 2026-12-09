@@ -791,13 +791,22 @@ function buildSection(histories, settings) {
     settings,
   };
   for (const trace of traces) trace.label = traceLabel(trace, section);
-  // Two traces with the same label in one metric get their recorded names to tell them apart.
+  // Traces of one metric that share a label get the values that tell them apart added, such as the
+  // CPU each value of a split environment name stands for, or their recorded names when no
+  // dimension differs between them.
   // A trace's link slug comes from its identity rather than its label, since labels change as
   // dimensions start or stop varying.
   for (const metric of section.metrics) {
     const members = traces.filter((trace) => trace.history.metric === metric);
-    const counts = countBy(members, (trace) => trace.label);
-    for (const trace of members) if ((counts.get(trace.label) ?? 0) > 1) trace.label = `${trace.label} (${trace.history.name})`;
+    for (const label of unique(members.map((trace) => trace.label))) {
+      const same = members.filter((trace) => trace.label === label);
+      if (same.length < 2) continue;
+      const differing = dims.filter((d) => unique(same.map((trace) => token(trace.dims[d.key]))).length > 1);
+      for (const trace of same) {
+        const values = differing.map((d) => valueText(d, trace.dims[d.key]));
+        trace.label = `${label} (${values.length ? values.join(", ") : trace.history.name})`;
+      }
+    }
     for (const trace of members) trace.slug = `${linkPart(metric.slug)}:${traceIdentity(trace)}`;
   }
   return section;
