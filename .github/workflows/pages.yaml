@@ -50,9 +50,9 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.retry-deploy.outputs.page_url }}
     outputs:
-      page_url: ${{ steps.deployment.outputs.page_url }}
+      page_url: ${{ steps.deploy.outputs.page_url || steps.retry-deploy.outputs.page_url }}
     steps:
       # A called workflow cannot name the release it was called at, so it pins its own release, which
       # the release bump keeps in step.
@@ -69,8 +69,21 @@ jobs:
         with:
           path: _site
           name: benchtrail-pages-${{ github.run_attempt }}
+      # The artifact service can take a few seconds to list a new artifact, so a deploy right after
+      # the upload sometimes finds none and fails.
+      # It fails at that lookup, before it creates a deployment, so deploying again is safe.
       - name: Deploy
-        id: deployment
+        id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: benchtrail-pages-${{ github.run_attempt }}
+      - name: Wait for the artifact to be listed
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - name: Retry the deploy
+        id: retry-deploy
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
         with:
           artifact_name: benchtrail-pages-${{ github.run_attempt }}

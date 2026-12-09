@@ -82,7 +82,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.retry-deploy.outputs.page_url }}
     steps:
       # The site as main holds it now, whichever run asked for the deploy.
       - uses: actions/checkout@v7
@@ -108,7 +108,17 @@ jobs:
         with:
           path: docs/public
           name: github-pages-${{ github.run_attempt }}
-      - id: deployment
+      # The artifact service can list a fresh upload a few seconds late, so a deploy that finds no
+      # artifact waits and tries once more.
+      - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: retry-deploy
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
