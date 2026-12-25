@@ -56,7 +56,6 @@ export const DASHES = /** @type {const} */ (["solid", "dashed", "dotted"]);
  * @property {string} key
  * @property {string} slug the line's id in links
  * @property {Metric} metric
- * @property {string} unit
  * @property {string} label
  * @property {Tags} dims
  * @property {readonly number[]} points
@@ -406,7 +405,6 @@ function makeLine(trace, points, style, facet) {
     key: trace.key,
     slug: trace.slug,
     metric: history.metric,
-    unit: history.metric.unit,
     label: trace.label,
     dims: trace.dims,
     points,

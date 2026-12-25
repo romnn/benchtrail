@@ -184,7 +184,7 @@ export function lineOption(plot, metric, benches, compact, sharedMagnitude = nul
       smallest = Math.min(smallest, value);
     }
   }
-  const unit = displayUnit(metric.unit, sharedMagnitude ?? magnitude);
+  const unit = displayUnit(metric, sharedMagnitude ?? magnitude);
   // Lines more than LOG_SPAN apart share a log axis, so a small line's steps stay as visible as a
   // large one's instead of lying flat along the bottom.
   const log = !asChange && smallest > 0 && magnitude / smallest > LOG_SPAN;

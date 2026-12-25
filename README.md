@@ -223,6 +223,8 @@ The remaining keys apply to every suite at the top level, or to one suite under 
   template that names anything else the line lacks gives way to its color and dash values.
 - `metrics` maps a metric id to `{ "label", "direction": "lower" | "higher", "unit", "order",
   "splitEnvironment", "ignoreEnvironment", "stable" }`.
+  `unit` is the unit the metric is shown in, such as `MB` for one recorded in `B`; without it, each
+  chart and value reads in the step of the recorded unit that fits its size.
   Charts follow `order`, lower first, then the order the metrics first appear in.
   `"stable": false` marks a metric too noisy to judge changes by; see
   [Stable metrics](#stable-metrics).

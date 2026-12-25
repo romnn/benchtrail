@@ -282,7 +282,7 @@ export function chartsRegion(page) {
         class: "readout-value",
         cell: (line, i) => {
           const value = line.value(i);
-          return value === null ? "–" : formatValue(value, line.unit);
+          return value === null ? "–" : formatValue(value, metric);
         },
       },
       { head: h("th", {}, "Change"), cell: (line, i) => ({ ratio: line.change(i), kind: line.judgement(i) }) },
@@ -380,7 +380,7 @@ export function chartsRegion(page) {
             row.kind,
           ),
         ),
-        h("td", {}, formatValue(row.latest, row.line.unit)),
+        h("td", {}, formatValue(row.latest, row.line.metric)),
         h("td", {}, changeElement(row.net, row.kind)),
         h("td", { class: "shifts" }, row.shifts ? `${row.shifts} ${row.shifts === 1 ? "shift" : "shifts"}` : ""),
       ),
@@ -447,7 +447,7 @@ export function chartsRegion(page) {
 
   function groupUnitLabel(shared, group) {
     if (page.link.scale === "change") return `% since ${formatDate(page.view.runs[0].date)}`;
-    return displayUnit(group.metric.unit, groupMagnitude(shared, group)).label || "value";
+    return displayUnit(group.metric, groupMagnitude(shared, group)).label || "value";
   }
 
   // Moves the selected run's marker on every chart.

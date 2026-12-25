@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **A Go benchmark with several metrics has one line per unit.** The entry github-action-benchmark
+  adds for its older versions, with the rest of the output line as its unit, no longer gets a chart
+  for every combination of values.
+
+- **A rate per any unit of time, such as `ops/ms`, reads as higher is better.** Only rates per
+  second did, so JMH throughput in other units showed slowdowns as improvements.
+
+- **A metric's `unit` setting fixes the unit it is shown in.** It changed nothing before. Sizes
+  convert between `KiB` and `kB` steps, and a unit the metric cannot be shown in is reported.
+
 ## v0.5.5
 
 - **Benchmarks that share a label are told apart by the values that differ between them.** The

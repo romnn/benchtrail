@@ -131,7 +131,7 @@ export function runsRegion(page) {
         : page.view.lines.map((line) => {
             const value = line.value(run.index);
             const change = line.change(run.index);
-            return h("td", {}, value === null ? "–" : formatValue(value, line.unit), changeElement(change, line.judgement(run.index)));
+            return h("td", {}, value === null ? "–" : formatValue(value, line.metric), changeElement(change, line.judgement(run.index)));
           });
       body.append(
         h(

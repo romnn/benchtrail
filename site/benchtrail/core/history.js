@@ -6,7 +6,7 @@
 import { detect, relative } from "./detect.js";
 import { canonical, linkPart, MISSING, token, urlText } from "./identity.js";
 import { countBy, unique } from "./list.js";
-import { FAMILY_LABELS, parseUnit, unitFactor } from "./units.js";
+import { FAMILY_LABELS, isRate, parseUnit, unitFactor } from "./units.js";
 
 /** @typedef {import("./detect.js").Direction} Direction */
 /** @typedef {import("./detect.js").Shift} Shift */
@@ -33,6 +33,8 @@ import { FAMILY_LABELS, parseUnit, unitFactor } from "./units.js";
 
 /**
  * What was measured, keyed by id and unit family.
+ * `unit` is the unit of its values; with `fixedUnit`, set by the `unit` setting, they are also shown
+ * in it, rather than in the step that fits each value.
  * `split` and `ignore` are the environment names it splits benchmarks by and compares runs across:
  * its own settings' lists, or the suite's.
  * `stable` says whether its changes count in the change timeline and the movers table.
@@ -40,6 +42,7 @@ import { FAMILY_LABELS, parseUnit, unitFactor } from "./units.js";
  * @property {string} key
  * @property {string} id
  * @property {string} unit
+ * @property {boolean} fixedUnit
  * @property {string | null} rowLabel
  * @property {Set<Direction>} explicit
  * @property {Set<Direction>} implied
@@ -303,7 +306,7 @@ function plainObject(value) {
 
 // The direction a tool implies for an entry without a declared one.
 // The custom tools state it outright; the other tools record times and sizes, except that a rate
-// such as MB/s or ops/sec is a throughput, where higher is better.
+// such as MB/s or ops/ms is a throughput, where higher is better.
 /**
  * @param {unknown} tool
  * @param {string} unit
@@ -312,7 +315,7 @@ function plainObject(value) {
 function impliedDirection(tool, unit) {
   if (tool === "customBiggerIsBetter") return "higher";
   if (tool === "customSmallerIsBetter") return "lower";
-  if ((typeof tool === "string" && BIGGER_IS_BETTER.has(tool)) || /\/\s*(s|sec|secs|second|seconds)$/i.test(unit.trim())) return "higher";
+  if ((typeof tool === "string" && BIGGER_IS_BETTER.has(tool)) || isRate(unit)) return "higher";
   return "lower";
 }
 
@@ -341,13 +344,30 @@ export function buildSuite(name, rawRuns, settings, threshold) {
   const observations = [];
   for (const [index, raw] of valid.entries()) {
     const entries = Array.isArray(raw.benches) ? raw.benches : [];
-    for (const entry of entries) {
+    const names = new Set(entries.map((entry) => entry?.name));
+    for (const recorded of entries) {
+      let entry = recorded;
       if (!isPlainObject(entry)) {
         note(`run ${runs[index].short} has an entry that is not an object; it is skipped.`);
         continue;
       }
+      let unit = String(entry.unit ?? "");
+      if (raw.tool === "go") {
+        // For a benchmark with several metrics, github-action-benchmark records one entry per
+        // metric, such as `BenchmarkParse - ns/op`, and one named `BenchmarkParse` that repeats the
+        // first value with the rest of the line as its unit: `ns/op\t 240 B/op\t 3 allocs/op`.
+        // Its versions before 1.18 recorded only the latter, which reads as the entry for the first
+        // metric, so a history that spans both stays whole.
+        const [first, ...others] = unit.split(/\s+/);
+        if (others.length) {
+          const name = `${entry.name} - ${first}`;
+          if (names.has(name)) continue;
+          entry = { ...entry, name };
+        }
+        unit = first;
+      }
       const observation = readEntry(entry, settings, note);
-      observations.push({ index, entry, tool: raw.tool, unit: String(entry.unit ?? ""), ...observation });
+      observations.push({ index, entry, tool: raw.tool, unit, ...observation });
     }
   }
 
@@ -360,7 +380,7 @@ export function buildSuite(name, rawRuns, settings, threshold) {
   /** @type {Map<Metric, Set<string>>} */
   const recorded = new Map();
   for (const read of observations) {
-    const metric = metricFor(metrics, read.metricId, read.unit, settings);
+    const metric = metricFor(metrics, read.metricId, read.unit, settings, note);
     let keys = recorded.get(metric);
     if (!keys) {
       keys = new Set();
@@ -372,7 +392,7 @@ export function buildSuite(name, rawRuns, settings, threshold) {
 
   // Group the observations into histories, in order of first appearance.
   for (const read of observations) {
-    const metric = metricFor(metrics, read.metricId, read.unit, settings);
+    const metric = metricFor(metrics, read.metricId, read.unit, settings, note);
     const o = splitEnvironment(read, metric.split, String(read.entry.name ?? ""), note);
     if (o.metricLabel) metric.rowLabel = o.metricLabel;
     if (o.direction) metric.explicit.add(o.direction);
@@ -427,7 +447,8 @@ export function buildSuite(name, rawRuns, settings, threshold) {
     history.texts[o.index] = o.text ?? null;
     history.ranges[o.index] = rangeText(o.entry.range, o.unit, o.tool);
     const value = numeric(o.entry.value);
-    const scaled = value === null ? null : value * unitFactor(o.unit, metric.unit);
+    // Units under one metric key always convert into each other.
+    const scaled = value === null ? null : value * /** @type {number} */ (unitFactor(o.unit, metric.unit));
     if (scaled !== null && Number.isFinite(scaled)) history.values[o.index] = scaled;
   }
 
@@ -512,23 +533,26 @@ function rangeText(range, unit, tool) {
  * @param {string} id
  * @param {string} unit
  * @param {SuiteSettings} settings
+ * @param {Note} note
  * @returns {Metric}
  */
-function metricFor(metrics, id, unit, settings) {
+function metricFor(metrics, id, unit, settings, note) {
   const parsed = parseUnit(unit);
   const family = parsed ? `${parsed.family}|${parsed.tail}` : `raw|${unit}`;
   const key = `${id}\u0000${family}`;
   let metric = metrics.get(key);
   if (!metric) {
-    // A configured unit of the same family becomes the metric's unit, so its values convert to it.
-    const preferred = settings.metrics.get(id)?.unit ?? unit;
-    const target = parseUnit(preferred);
-    const canonicalUnit = target && parsed && target.family === parsed.family && target.tail === parsed.tail ? preferred : unit;
     const own = settings.metrics.get(id);
+    const wanted = own?.unit;
+    const fixedUnit = wanted !== undefined && unitFactor(unit, wanted) !== null;
+    if (wanted !== undefined && !fixedUnit) {
+      note(`metric ${id || "values"} is recorded in ${unit || "no unit"}, which does not convert to its configured unit ${wanted}.`);
+    }
     metric = {
       key,
       id,
-      unit: canonicalUnit,
+      unit: fixedUnit ? wanted : unit,
+      fixedUnit,
       rowLabel: null,
       explicit: new Set(),
       implied: new Set(),
