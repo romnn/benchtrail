@@ -6,6 +6,12 @@
   adds for its older versions, with the rest of the output line as its unit, no longer gets a chart
   for every combination of values.
 
+- **Breaking: `scripts/suites.mjs --merge` refuses to move entries under a run of another tool.** A
+  run's tool can decide which way its benchmarks are better, so such a merge could reverse them.
+
+- **A merge keeps re-runs of a commit separate.** The second one joined the first and its values
+  were lost from the page.
+
 - **A rate per any unit of time, such as `ops/ms`, reads as higher is better.** Only rates per
   second did, so JMH throughput in other units showed slowdowns as improvements.
 

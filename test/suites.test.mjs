@@ -40,6 +40,40 @@ test("a merge appends a suite's entries to the runs of the same commits, and dro
   assert.equal(HISTORY.entries.main[2].benches.length, 1);
 });
 
+test("a merge keeps re-runs of a commit apart, each beside the run nearest in time", () => {
+  const merged = (/** @type {number[]} */ into, /** @type {number[]} */ from) => {
+    const history = { entries: { main: into.map((date) => run("a", date, ["cpu"])), counts: from.map((date) => run("a", date, ["count"])) } };
+    return applySteps(history, readSteps(["--merge", "counts=main"])).entries.main.map((r) => [r.date, ...r.benches.map((b) => b.name)]);
+  };
+  // Neither suite's re-runs collapse into one run.
+  assert.deepEqual(merged([], [1, 2]), [
+    [1, "count"],
+    [2, "count"],
+  ]);
+  // An earlier run never takes the place of a run that is closer.
+  assert.deepEqual(merged([100], [10, 100]), [
+    [10, "count"],
+    [100, "cpu", "count"],
+  ]);
+  assert.deepEqual(merged([10, 100], [60, 101]), [
+    [10, "cpu"],
+    [60, "count"],
+    [100, "cpu", "count"],
+  ]);
+});
+
+test("a merge never puts entries under a run of another tool", () => {
+  const rate = (/** @type {string} */ id) => ({ ...run(id, 1, ["rate"]), tool: "customBiggerIsBetter" });
+  const merge = (/** @type {string} */ id) =>
+    applySteps({ entries: { main: [run("a", 1, ["cpu"])], rates: [rate(id)] } }, readSteps(["--merge", "rates=main"]));
+  assert.throws(() => merge("a"), /commit a was recorded by customBiggerIsBetter and customSmallerIsBetter/);
+  // A run of a commit the suite lacks keeps its own tool.
+  assert.deepEqual(
+    merge("b").entries.main.map((r) => r.tool),
+    ["customSmallerIsBetter", "customBiggerIsBetter"],
+  );
+});
+
 test("a step that names a missing suite, or a malformed option, fails before anything is written", () => {
   assert.throws(() => applySteps(HISTORY, readSteps(["--drop", "gone"])), /no suite "gone"/);
   assert.throws(() => applySteps(HISTORY, readSteps(["--merge", "main=main"])), /into itself/);
