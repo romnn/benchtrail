@@ -1,24 +1,25 @@
 // How recorded values, changes, and dates read on the page.
 // Nothing here touches the DOM, so it runs the same in Node.
 
-import { FAMILIES, parseUnit } from "./units.js";
+import { parseUnit } from "./units.js";
 
 /** @typedef {import("./detect.js").Judgement} Judgement */
+/** @typedef {Pick<import("./history.js").Metric, "unit" | "fixedUnit">} MetricUnit */
 
-// Picks the step that keeps `magnitude` at one or more, and returns the factor that converts a
-// recorded value into it.
+// Picks the step that keeps `magnitude` at one or more, unless the settings fix the metric's unit,
+// and returns the factor that converts one of its values into it.
 // Times stay in seconds up to ten minutes, which reads better than 2.3 min.
 /**
- * @param {string} unit
+ * @param {MetricUnit} metric
  * @param {number} magnitude
  * @returns {{ label: string, factor: number }}
  */
-export function displayUnit(unit, magnitude) {
+export function displayUnit({ unit, fixedUnit }, magnitude) {
   const parsed = parseUnit(unit);
-  if (!parsed || !(magnitude > 0)) return { label: unit, factor: 1 };
+  if (fixedUnit || !parsed || !(magnitude > 0)) return { label: unit, factor: 1 };
   const base = magnitude * parsed.size;
-  let chosen = FAMILIES[parsed.family][0];
-  for (const step of FAMILIES[parsed.family]) {
+  let chosen = parsed.steps[0];
+  for (const step of parsed.steps) {
     const floor = parsed.family === "time" && step[1] > 1 ? step[1] * 10 : step[1];
     if (base >= floor) chosen = step;
   }
@@ -39,10 +40,10 @@ export function headingNote(metric, unit) {
 
 /**
  * @param {number} value
- * @param {string} unit
+ * @param {MetricUnit} metric
  */
-export function formatValue(value, unit) {
-  const display = displayUnit(unit, Math.abs(value));
+export function formatValue(value, metric) {
+  const display = displayUnit(metric, Math.abs(value));
   const text = formatNumber(value * display.factor);
   return display.label ? `${text} ${display.label}` : text;
 }

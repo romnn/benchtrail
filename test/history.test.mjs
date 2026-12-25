@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readConfig, suiteSettings } from "../site/benchtrail/core/config.js";
+import { formatValue } from "../site/benchtrail/core/format.js";
 import { buildSuite, valueText } from "../site/benchtrail/core/history.js";
 import { urlText } from "../site/benchtrail/core/identity.js";
 
@@ -13,11 +14,11 @@ function entry(name, value, payload, unit = "s") {
 }
 
 // One recorded run per element of `benches`, each a list of entries.
-function suite(benches, config = {}) {
+function suite(benches, config = {}, tool = "customSmallerIsBetter") {
   const runs = benches.map((entries, i) => ({
     commit: { id: `${i}`.padStart(7, "0"), message: `commit ${i}`, timestamp: new Date(Date.UTC(2026, 0, i + 1)).toISOString() },
     date: Date.UTC(2026, 0, i + 1),
-    tool: "customSmallerIsBetter",
+    tool,
     benches: entries,
   }));
   const settings = readConfig(config);
@@ -81,6 +82,60 @@ test("a metric id first seen keeps its plain link id when another unit family ap
     [entry("a", 1, { metric: { id: "size" } }, "B"), entry("b", 5, { metric: { id: "size" } }, "ops/s")],
   ]);
   assert.deepEqual([...s.metrics.values()].map((m) => m.slug).sort(), ["size", "size@ops/s"]);
+});
+
+test("a Go benchmark with several metrics has one line per unit", () => {
+  // The entries github-action-benchmark records for one output line: the whole line under the bare
+  // name, then one entry per metric.
+  const line = (bytes) => [
+    { name: "BenchmarkParse", value: 1200, unit: `ns/op\t     ${bytes} B/op\t       3 allocs/op` },
+    { name: "BenchmarkParse - ns/op", value: 1200, unit: "ns/op" },
+    { name: "BenchmarkParse - B/op", value: bytes, unit: "B/op" },
+    { name: "BenchmarkParse - allocs/op", value: 3, unit: "allocs/op" },
+  ];
+  const s = suite([line(240), line(242)], {}, "go");
+  assert.deepEqual(
+    traces(s).map((t) => [t.dims.benchmark, t.history.metric.unit, t.history.values]),
+    [
+      ["BenchmarkParse - ns/op", "ns/op", [1200, 1200]],
+      ["BenchmarkParse - B/op", "B/op", [240, 242]],
+      ["BenchmarkParse - allocs/op", "allocs/op", [3, 3]],
+    ],
+  );
+
+  // Recorded without the entries per metric, the line is its first metric, whose value it holds.
+  const old = suite([[line(240)[0]], [{ ...line(242)[0], unit: "ns/op\t 100.00 MB/s" }]], {}, "go");
+  assert.deepEqual(
+    traces(old).map((t) => [t.history.metric.unit, t.history.metric.direction, t.history.values]),
+    [["ns/op", "lower", [1200, 1200]]],
+  );
+});
+
+test("a rate per any unit of time is better when higher", () => {
+  const direction = (unit) => traces(suite([[{ name: "parse", value: 1, unit }]], {}, "jmh"))[0].history.metric.direction;
+  for (const unit of ["ops/s", "ops/sec", "MB/s", "ops/ms", "ops/us", "ops/min"]) assert.equal(direction(unit), "higher", unit);
+  for (const unit of ["s", "ms/op", "ns/iter", "B/op"]) assert.equal(direction(unit), "lower", unit);
+});
+
+test("a metric's `unit` setting fixes the unit it is shown in", () => {
+  // How the last value of one metric reads, recorded in each of the units in turn.
+  const shown = (units, unit) => {
+    const s = suite(
+      units.map((recorded) => [entry("a", 480, { metric: { id: "m" } }, recorded)]),
+      { metrics: { m: { unit } } },
+    );
+    const all = traces(s);
+    assert.equal(all.length, 1);
+    const { metric, values } = all[0].history;
+    return [formatValue(values.at(-1), metric), ...s.problems.keys()];
+  };
+  assert.deepEqual(shown(["ms"], "ms"), ["480 ms"]);
+  assert.deepEqual(shown(["s"], "min"), ["8.00 min"]);
+  assert.deepEqual(shown(["ms"], "ns"), ["480,000,000 ns"]);
+  assert.deepEqual(shown(["B", "GiB"], "MB"), ["515,396 MB"]);
+
+  // A unit the recorded one does not convert to is reported and changes nothing.
+  assert.deepEqual(shown(["ms"], "MB"), ["480 ms", "metric m is recorded in ms, which does not convert to its configured unit MB."]);
 });
 
 test("sections group benchmarks that share dimensions, and keep an id's metrics together", () => {

@@ -6,24 +6,30 @@ import { changeParts, displayUnit, formatTick, formatValue, headingNote } from "
 import { parseUnit, unitFactor } from "../site/benchtrail/core/units.js";
 
 test("units in one family convert into each other, and others stay as recorded", () => {
-  // Seconds and milliseconds share the time family; bytes in IEC and SI steps do not mix families.
   assert.equal(unitFactor("ms", "s"), 1e-3);
   assert.equal(unitFactor("MiB", "KiB"), 1024);
   assert.equal(unitFactor("ops/s", "ops/s"), 1);
-  assert.equal(unitFactor("pts", "s"), 1);
+  // Sizes convert between IEC and SI steps.
+  assert.equal(unitFactor("MB", "B"), 1e6);
+  assert.equal(unitFactor("MiB", "kB"), 1048.576);
+  assert.equal(unitFactor("pts", "s"), null);
+  assert.equal(unitFactor("ns/op", "ms"), null);
 
   // An alias and a rate tail are kept apart from the unit's step.
-  assert.deepEqual(parseUnit("us/iter"), { family: "time", size: 1e-6, tail: "/iter" });
+  const { family, size, tail } = parseUnit("us/iter");
+  assert.deepEqual({ family, size, tail }, { family: "time", size: 1e-6, tail: "/iter" });
   assert.equal(parseUnit("widgets"), null);
 });
 
 test("a value reads in the step that keeps it at one or more", () => {
-  assert.deepEqual(displayUnit("s", 0.0042), { label: "ms", factor: 1e3 });
+  const recorded = (unit) => ({ unit, fixedUnit: false });
+  assert.deepEqual(displayUnit(recorded("s"), 0.0042), { label: "ms", factor: 1e3 });
   // Times stay in seconds up to ten minutes.
-  assert.equal(displayUnit("s", 300).label, "s");
-  assert.equal(displayUnit("s", 900).label, "min");
-  // Bare bytes read in IEC steps.
-  assert.equal(formatValue(1536, "B"), "1.50 KiB");
+  assert.equal(displayUnit(recorded("s"), 300).label, "s");
+  assert.equal(displayUnit(recorded("s"), 900).label, "min");
+  // Bare bytes read in IEC steps, and SI sizes stay in SI steps.
+  assert.equal(formatValue(1536, recorded("B")), "1.50 KiB");
+  assert.equal(formatValue(1536, recorded("MB")), "1.54 GB");
 });
 
 test("a heading names the unit and which way is better, leaving out a unit that repeats the name", () => {

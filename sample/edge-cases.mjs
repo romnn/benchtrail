@@ -100,14 +100,21 @@ const typedRuns = runs.map((run, i) => ({
 }));
 
 // A Go suite: throughput in MB/s is higher-is-better even though the tool records times.
-const goRuns = runs.map((run, i) => ({
-  ...run,
-  tool: "go",
-  benches: [
-    { name: "BenchmarkParse - ns/op", value: 1200 - (i >= 16 ? 400 : 0), unit: "ns/op" },
-    { name: "BenchmarkParse - MB/s", value: 100 + (i >= 16 ? 60 : 0), unit: "MB/s" },
-  ],
-}));
+// The first entry is the one github-action-benchmark adds for its older versions, with the rest of
+// the output line as its unit.
+const goRuns = runs.map((run, i) => {
+  const time = 1200 - (i >= 16 ? 400 : 0);
+  const rate = 100 + (i >= 16 ? 60 : 0);
+  return {
+    ...run,
+    tool: "go",
+    benches: [
+      { name: "BenchmarkParse", value: time, unit: `ns/op\t ${rate}.00 MB/s` },
+      { name: "BenchmarkParse - ns/op", value: time, unit: "ns/op" },
+      { name: "BenchmarkParse - MB/s", value: rate, unit: "MB/s" },
+    ],
+  };
+});
 
 const data = {
   lastUpdate: start + 24 * 3_600_000,
