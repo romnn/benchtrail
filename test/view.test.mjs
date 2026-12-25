@@ -128,7 +128,7 @@ test("settling a link leaves out what follows from the data", () => {
   assert.equal(settled("?suite=other"), "suite=other");
   // A filter on a dimension the section lacks is dropped; an explicit list stays as written.
   assert.equal(settled("?os=linux&doc=a,b"), "doc=a,b");
-  // A run outside the range follows the newest; a window covering the range is dropped.
+  // A run the history lacks follows the newest; a window covering the range is dropped.
   assert.equal(settled("?run=nope"), "");
   assert.equal(settled(`?from=${DOCS[0].runs[0].key}&to=${DOCS[0].runs[11].key}`), "");
   assert.equal(settled(`?to=${DOCS[0].runs[5].key}`), `from=${DOCS[0].runs[0].key}&to=${DOCS[0].runs[5].key}`);
@@ -253,6 +253,28 @@ test("the page shows the configured range of newest runs, the last 50 by default
   assert.equal(buildView(everything, parseLink("")).runs.length, 60);
   assert.equal(buildView(everything, parseLink("?runs=50")).runs.length, 50);
   assert.equal(formatLink(settle(everything, parseLink("?runs=50"))), "runs=50");
+});
+
+test("a link keeps showing the run and window it names, however many runs were recorded since", () => {
+  const s = suites({ main: Array.from({ length: 200 }, () => [entry("a", 100, { dimensions: { doc: "a" } })]) });
+  const settled = (/** @type {string} */ query) => formatLink(settle(s, parseLink(query)));
+  const key = (/** @type {number} */ i) => s[0].runs[i].key;
+  // The range widens to the smallest one that holds the oldest run named.
+  assert.equal(settled(`?run=${key(170)}`), `run=${key(170)}`);
+  assert.equal(settled(`?run=${key(120)}`), `runs=100&run=${key(120)}`);
+  assert.equal(settled(`?runs=30&run=${key(60)}`), `runs=all&run=${key(60)}`);
+  assert.equal(settled(`?from=${key(90)}&to=${key(180)}`), `runs=all&from=${key(90)}&to=${key(180)}`);
+  const view = buildView(s, settle(s, parseLink(`?run=${key(60)}`)));
+  assert.equal(view.runs[view.selected].index, 60);
+});
+
+test("the run list's page has every run, while the charts keep to the range", () => {
+  const s = suites({ main: Array.from({ length: 200 }, (_, i) => [entry("a", 100 + i, { dimensions: { doc: "a" } })]) });
+  const listed = buildView(s, parseLink("?page=runs"));
+  assert.equal(listed.runs.length, 200);
+  assert.equal(listed.lines[0].value(0), 100);
+  assert.equal(listed.lines[0].points.length, 200);
+  assert.equal(buildView(s, parseLink("")).runs.length, 50);
 });
 
 test("a chart page names its suite and section, since its chart belongs to them", () => {

@@ -245,9 +245,10 @@ The remaining keys apply to every suite at the top level, or to one suite under 
   dimension); metrics that never record it leave it out of filters, colors and labels.
   Within a metric that records it, runs recorded before the name was show as `unknown`, in a
   series of their own.
-- `range` is how many of the newest runs the page shows until the reader picks another range:
+- `range` is how many of the newest runs the charts show until the reader picks another range:
   `30`, `50` (the default), `100`, or `"all"`.
   The range buttons widen it, and a link keeps the reader's choice as `?runs=`.
+  A link to an older run or window opens with a range that holds it.
 - `smoothing` is the default smoothing window in runs: `0` (off, the default), `5`, `11` or `21`.
   Charts then draw the rolling median as a line over the raw values.
 
@@ -260,7 +261,7 @@ Every view is a link: the suite, section, filters, zoom window, and selected run
 string, so the address bar can be shared as it is.
 Only the theme stays out of it, as a choice remembered in the reader's browser.
 
-"All runs" opens a page that lists every run, with a search, a sort by any line's change, and a way
+"All runs" opens a page that lists every run, whatever the range, with a search, a sort by any line's change, and a way
 back to each run in the charts.
 A chart's title opens that chart on a page of its own, as `?chart=<metric>:<dimensions>`.
 Both open in place: Back returns to the earlier view, and the Overview link keeps the filters,
