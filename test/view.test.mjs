@@ -83,6 +83,17 @@ test("the tallies count judged values and collect shifts at their run", () => {
   );
 });
 
+test("a run that started a shift reads with the shift's own change", () => {
+  // An outlier sits right before the regression, so the previous value is higher than the new level.
+  const values = [100, 100, 100, 100, 100, 100, 100, 150, 120, 120, 120];
+  const [line] = buildView(suites({ main: values.map((value) => [entry("a", value, {})]) }), parseLink("")).lines;
+  assert.equal(line.judgement(8), "worse");
+  assert.ok(Math.abs((line.change(8) ?? 0) - 0.2) < 1e-9);
+  // Every other run keeps its change against the previous one.
+  assert.equal(line.judgement(9), "unjudged");
+  assert.equal(line.change(9), 0);
+});
+
 test("movers rank a line by its net change within its latest segment", () => {
   const view = buildView(DOCS, parseLink(""));
   const [first, second] = rankMovers(view.lines, view.runs, 0.05);
