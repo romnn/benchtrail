@@ -49,6 +49,9 @@ deploy:
 | `settings`                |             | The [settings](#settings) as a JSON object.                                                |
 | `allow-missing-history`   | `false`     | Whether to deploy before the branch holds a history, rather than failing.                  |
 
+The deployment's link and the workflow's `page_url` output open the dashboard, wherever `path` puts
+it.
+
 Deploys run one at a time in the `benchtrail-pages` concurrency group, so the calling workflow must
 not hold that group itself.
 
