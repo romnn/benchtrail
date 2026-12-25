@@ -286,7 +286,10 @@ git commit -am "Fold the old suite into the new one" && git push
 ```
 
 A merge appends each run's entries of the first suite to the run of the second that recorded the
-same commit, adds the runs of other commits in date order, and removes the first suite.
+same commit, adds the remaining runs in date order, and removes the first suite.
+Re-runs of a commit stay separate runs.
+A merge that would move entries under a run of another tool fails, since a run's tool can decide
+which way its benchmarks are better.
 Run it while no benchmark is recording, since each recording rewrites the file.
 
 A metric that should compare across an environment key can remove it from old entries:

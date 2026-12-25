@@ -28,8 +28,10 @@ const PREFIX = "window.BENCHMARK_DATA = ";
 /**
  * Applies the steps to a history and returns the new one; the given history is not changed.
  * A merge appends each run's entries of `from` to the run of `into` that recorded the same commit
- * nearest in time, or adds the run to `into` in date order when `into` has no run of that commit,
- * and then removes `from`.
+ * nearest in time, and then removes `from`.
+ * Each run of `into` takes the entries of the one run closest to it, so re-runs of a commit stay
+ * separate; every other run is added to `into` in date order.
+ * A run's tool decides which way its entries are better, so entries never move under another tool.
  * Environment removal changes only the named key in matching version-1 typed entries.
  * @param {History} history
  * @param {readonly Step[]} steps
@@ -72,15 +74,34 @@ export function applySteps(history, steps) {
     const from = need(step.from);
     const into = need(step.into);
     if (step.from === step.into) throw new Error(`cannot merge the suite ${JSON.stringify(step.from)} into itself`);
+    // Pairing
+    const apart = (/** @type {Record<string, any>} */ a, /** @type {Record<string, any>} */ b) => Math.abs(a.date - b.date);
+    /** @type {Map<Record<string, any>, Record<string, any>>} */
+    const joins = new Map();
     for (const run of from) {
       const same = into.filter((other) => other.commit?.id === run.commit?.id);
-      if (same.length) {
-        const nearest = same.reduce((best, other) => (Math.abs(other.date - run.date) < Math.abs(best.date - run.date) ? other : best));
-        nearest.benches = [...(nearest.benches ?? []), ...(run.benches ?? [])];
-      } else {
-        const at = into.findIndex((other) => other.date > run.date);
-        into.splice(at < 0 ? into.length : at, 0, run);
+      if (!same.length) continue;
+      const nearest = same.reduce((best, other) => (apart(other, run) < apart(best, run) ? other : best));
+      const rival = joins.get(nearest);
+      if (!rival || apart(run, nearest) < apart(rival, nearest)) joins.set(nearest, run);
+    }
+
+    // Joined runs
+    for (const [target, run] of joins) {
+      if (target.tool !== run.tool) {
+        throw new Error(
+          `cannot merge the suite ${JSON.stringify(step.from)} into ${JSON.stringify(step.into)}: commit ${run.commit?.id} was recorded by ${run.tool} and ${target.tool}`,
+        );
       }
+      target.benches = [...(target.benches ?? []), ...(run.benches ?? [])];
+    }
+
+    // Remaining runs
+    const joined = new Set(joins.values());
+    for (const run of from) {
+      if (joined.has(run)) continue;
+      const at = into.findIndex((other) => other.date > run.date);
+      into.splice(at < 0 ? into.length : at, 0, run);
     }
     delete entries[step.from];
   }
