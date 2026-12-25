@@ -62,6 +62,26 @@ test("one earlier outlier does not hide a real step after it", () => {
   );
 });
 
+test("a change that ends a brief level is found once the next level has settled", () => {
+  const next = random(3);
+  const jitter = (/** @type {number[]} */ values) => values.map((value) => value * (0.99 + 0.02 * next()));
+  const found = (/** @type {number[]} */ values) => shifts(jitter(values)).map(({ i, kind }) => [i, kind]);
+  // A regression that is reverted three runs later, and a second one four runs after the first.
+  assert.deepEqual(found([...flat(12), ...flat(3, 130), ...flat(8)]), [
+    [12, "worse"],
+    [15, "better"],
+  ]);
+  assert.deepEqual(found([...flat(12), ...flat(4, 120), ...flat(8, 144)]), [
+    [12, "worse"],
+    [16, "worse"],
+  ]);
+  // Seven values of the next level do not settle it yet.
+  assert.deepEqual(found([...flat(12), ...flat(3, 130), ...flat(7)]), [[12, "worse"]]);
+  // A lone outlier right after a change is still none, and neither is a step that takes two runs.
+  assert.deepEqual(found([...flat(12), ...flat(4, 130), 160, ...flat(12, 130)]), [[12, "worse"]]);
+  assert.deepEqual(found([...flat(12), 115, ...flat(12, 130)]), [[12, "worse"]]);
+});
+
 test("a shift at the last runs is tentative until later runs confirm it", () => {
   const found = shifts([...flat(12), 130, 130]);
   assert.equal(found.length, 1);
@@ -132,4 +152,12 @@ test("a clear step in mild noise is found at its onset", () => {
   const gauss = () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
   const step = () => Array.from({ length: 60 }, (_, i) => 100 * (i >= 30 ? 1.1 : 1) * (1 + 0.01 * gauss()));
   assert.ok(rate(200, step, (s) => s.some(({ i }) => Math.abs(i - 30) <= 1)) > 0.99);
+});
+
+test("a change into more noise is followed by few false ones", () => {
+  // Three quarters less time with the same absolute jitter is four times the relative noise.
+  const next = random(5);
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
+  const step = () => Array.from({ length: 60 }, (_, i) => (i >= 30 ? 25 : 100) + gauss());
+  assert.ok(rate(400, step, (s) => s.length > 1) < 0.04);
 });

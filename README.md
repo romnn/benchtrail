@@ -362,6 +362,12 @@ Each of those runs must also lie beyond all but one of the earlier values, so no
 between a few levels does not read as a change.
 A change at one of the last two runs is shown as unconfirmed until later runs confirm it.
 
+A new level that lasts only 3 to 7 runs, such as a regression that is soon reverted, has too few
+values to compare the next change with.
+The change that ends it is judged the other way round, once 8 values have been recorded from it on:
+the brief level must stand out from those.
+The end of a level that lasts one or two runs is not judged.
+
 ### Stable metrics
 
 A metric is stable when it repeats from run to run as long as the code does not change.
