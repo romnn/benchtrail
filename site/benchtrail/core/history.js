@@ -345,7 +345,8 @@ export function buildSuite(name, rawRuns, settings, threshold) {
   for (const [index, raw] of valid.entries()) {
     const entries = Array.isArray(raw.benches) ? raw.benches : [];
     const names = new Set(entries.map((entry) => entry?.name));
-    for (const entry of entries) {
+    for (const recorded of entries) {
+      let entry = recorded;
       if (!isPlainObject(entry)) {
         note(`run ${runs[index].short} has an entry that is not an object; it is skipped.`);
         continue;
@@ -355,9 +356,14 @@ export function buildSuite(name, rawRuns, settings, threshold) {
         // For a benchmark with several metrics, github-action-benchmark records one entry per
         // metric, such as `BenchmarkParse - ns/op`, and one named `BenchmarkParse` that repeats the
         // first value with the rest of the line as its unit: `ns/op\t 240 B/op\t 3 allocs/op`.
-        // Its versions before 1.18 recorded only the latter, which is the first metric's value.
+        // Its versions before 1.18 recorded only the latter, which reads as the entry for the first
+        // metric, so a history that spans both stays whole.
         const [first, ...others] = unit.split(/\s+/);
-        if (others.length && names.has(`${entry.name} - ${first}`)) continue;
+        if (others.length) {
+          const name = `${entry.name} - ${first}`;
+          if (names.has(name)) continue;
+          entry = { ...entry, name };
+        }
         unit = first;
       }
       const observation = readEntry(entry, settings, note);

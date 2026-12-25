@@ -103,12 +103,11 @@ test("a Go benchmark with several metrics has one line per unit", () => {
     ],
   );
 
-  // Recorded without the entries per metric, the line is its first metric, whose value it holds.
-  const old = suite([[line(240)[0]], [{ ...line(242)[0], unit: "ns/op\t 100.00 MB/s" }]], {}, "go");
-  assert.deepEqual(
-    traces(old).map((t) => [t.history.metric.unit, t.history.metric.direction, t.history.values]),
-    [["ns/op", "lower", [1200, 1200]]],
-  );
+  // Runs recorded without the entries per metric continue the line of the first metric, whose value
+  // they hold.
+  const old = suite([[line(240)[0]], [{ ...line(242)[0], unit: "ns/op\t 100.00 MB/s" }], line(240)], {}, "go");
+  const [time] = traces(old);
+  assert.deepEqual([time.dims.benchmark, time.history.metric.direction, time.history.values], ["BenchmarkParse - ns/op", "lower", [1200, 1200, 1200]]);
 });
 
 test("a rate per any unit of time is better when higher", () => {
