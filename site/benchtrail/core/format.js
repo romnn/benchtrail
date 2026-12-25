@@ -48,15 +48,15 @@ export function formatValue(value, metric) {
   return display.label ? `${text} ${display.label}` : text;
 }
 
-// One formatter per number of decimals, since building a formatter costs far more than using one
-// and every readout formats each run's value to size its columns.
-const NUMBER_FORMATS = [0, 1, 2, 3].map((digits) => new Intl.NumberFormat(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }));
+// Three significant digits, but never fewer than the digits before the decimal point.
+// The formatters are kept, since building one costs far more than using it and every readout
+// formats each run's value to size its columns.
+const WHOLE = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+const SIGNIFICANT = new Intl.NumberFormat(undefined, { minimumSignificantDigits: 3, maximumSignificantDigits: 3 });
 
 /** @param {number} x */
 function formatNumber(x) {
-  const abs = Math.abs(x);
-  const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : abs >= 1 ? 2 : 3;
-  return NUMBER_FORMATS[digits].format(x);
+  return (Math.abs(x) >= 100 ? WHOLE : SIGNIFICANT).format(x);
 }
 
 // A tick label with as many decimals as the tick step needs, so neighbouring ticks never read the

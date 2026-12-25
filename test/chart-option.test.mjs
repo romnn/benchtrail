@@ -118,6 +118,14 @@ test("a line draws every value, also one whose neighbouring runs did not record 
   );
 });
 
+test("ticks of small changes never read the same", () => {
+  const shared = plot("?values=change");
+  const { option, scale } = lineOption(shared, suite.sections[0].metrics[0], shared.view.lines, false);
+  scale.interval = 0.05;
+  const label = /** @type {any} */ (option).yAxis.axisLabel.formatter;
+  assert.deepEqual([-0.1, -0.05, 0, 0.05, 0.1].map(label), ["−0.10%", "−0.05%", "0.00%", "+0.05%", "+0.10%"]);
+});
+
 test("the trail stands a bar at each run that shifted, and a tick at every other judged run", () => {
   const option = trailOption(plot(""), 600);
   const [worse, , , ticks] = /** @type {{ data: Array<number | null> }[]} */ (option.series);

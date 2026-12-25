@@ -275,7 +275,7 @@ export function lineOption(plot, metric, benches, compact, sharedMagnitude = nul
         color: t.muted,
         fontSize: 11,
         formatter: asChange
-          ? (/** @type {number} */ v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Number(v.toFixed(1)))}%`
+          ? (/** @type {number} */ v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${formatTick(Math.abs(v), scale.interval)}%`
           : (/** @type {number} */ v) => formatTick(v, scale.interval),
       },
       splitLine: { lineStyle: { color: t.grid, width: 1 } },
