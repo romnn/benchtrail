@@ -272,24 +272,24 @@ export function settle(suites, next) {
 
   if (next.smoothing.kind === "explicit" && next.smoothing.window === suite.settings.smoothing) settled.smoothing = { kind: "configured" };
 
-  // Range, run, and window
-  const { runs } = suite;
-  const position = (/** @type {string | null} */ key) => (key === null ? -1 : runs.findIndex((run) => run.key === key));
-  const run = next.run.kind === "at" ? position(next.run.key) : -1;
-  const from = next.window.kind === "between" ? position(next.window.from) : -1;
-  const to = next.window.kind === "between" ? position(next.window.to) : -1;
-  const oldest = Math.min(...[run, from, to].filter((i) => i >= 0));
+  // Range
+  const named = [next.run.kind === "at" ? next.run.key : null, ...(next.window.kind === "between" ? [next.window.from, next.window.to] : [])];
+  const oldest = suite.runs.findIndex((run) => named.includes(run.key));
   // The ranges grow up to the one of all runs, so one always reaches the oldest run named.
   const chosen = RANGES.findIndex((range) => range.key === (next.range ?? suite.settings.range));
-  const range = /** @type {(typeof RANGES)[number]} */ (RANGES.slice(chosen).find(({ count }) => runs.length - count <= oldest));
+  const range = /** @type {(typeof RANGES)[number]} */ (RANGES.slice(chosen).find(({ count }) => oldest < 0 || suite.runs.length - count <= oldest));
   settled.range = range.key === suite.settings.range ? null : range.key;
-  if (run < 0) settled.run = { kind: "latest" };
+
+  // Run and window
+  const runs = rangeRuns(suite, range.key);
+  const position = (/** @type {string | null} */ key) => (key === null ? -1 : runs.findIndex((run) => run.key === key));
+  if (next.run.kind === "at" && position(next.run.key) < 0) settled.run = { kind: "latest" };
   if (next.window.kind === "between") {
-    const first = Math.max(0, runs.length - range.count);
-    const last = runs.length - 1;
-    const start = from < 0 ? first : from;
-    const end = to < 0 ? last : to;
-    settled.window = runs.length === 0 || (start === first && end === last) ? { kind: "full" } : { kind: "between", from: runs[start].key, to: runs[end].key };
+    const from = Math.max(0, position(next.window.from));
+    const to = position(next.window.to);
+    const end = to < 0 ? runs.length - 1 : to;
+    settled.window =
+      runs.length === 0 || (from === 0 && end === runs.length - 1) ? { kind: "full" } : { kind: "between", from: runs[from].key, to: runs[end].key };
   }
   return settled;
 }

@@ -260,12 +260,15 @@ function smoothing() {
 // A new suite or section also starts every region's own state afresh.
 // A zoom gesture still waiting for its pause is committed first, so the action applies to the
 // window the reader sees; the page is then drawn whole, since the window changed too.
+// It is also drawn whole when settling widened the range, as for an old run chosen in the run list.
 function dispatch(action, draw = render) {
-  const redraw = commitGesture() ? render : draw;
+  const { range } = link;
+  const zoomed = commitGesture();
   if (action.type === "suite" || action.type === "section") startAfresh();
   link = settle(suites, reduce(link, action));
   writeEntry();
-  redraw();
+  if (zoomed || link.range !== range) render();
+  else draw();
 }
 
 // Opens another page, as a navigation: the address bar gains an entry that Back returns from, and
