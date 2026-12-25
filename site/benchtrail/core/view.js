@@ -62,7 +62,7 @@ export const DASHES = /** @type {const} */ (["solid", "dashed", "dotted"]);
  * @property {LineStyle} style
  * @property {Facet} facet
  * @property {(i: number) => number | null} value
- * @property {(i: number) => number | null} change the change against the previous value in its segment
+ * @property {(i: number) => number | null} change the change its judgement is about: at a shift, the shift's own, against its baseline; elsewhere, the change against the previous value in its segment
  * @property {(i: number) => Shift | null} shift
  * @property {(i: number) => number | null} detectionBaseline the median the run was judged against
  * @property {(i: number) => number | null} segment
@@ -407,8 +407,9 @@ function makeLine(trace, points, style, facet) {
    */
   const owned = (values) => (i) => (own.has(i) ? values[i] : null);
   const value = owned(history.values);
-  const change = owned(history.change);
   const shift = owned(history.shifts);
+  const previous = owned(history.change);
+  const change = (/** @type {number} */ i) => shift(i)?.shift ?? previous(i);
   const detectionBaseline = owned(history.baselines);
   return {
     key: trace.key,

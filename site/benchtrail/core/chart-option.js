@@ -190,6 +190,11 @@ export function lineOption(plot, metric, benches, compact, sharedMagnitude = nul
   const log = !asChange && smallest > 0 && magnitude / smallest > LOG_SPAN;
   const unitLabel = asChange ? `% since ${formatDate(plot.view.runs[0].date)}` : `${unit.label || "value"}${log ? ", log scale" : ""}`;
 
+  const at = (/** @type {Run} */ run) => (byDate ? run.date : `r${run.index}`);
+  // A line has only the points of the runs that recorded it, so it joins them across the runs
+  // between, and ECharts never spends a dot or a sample on a run without a value.
+  const pointsOf = (/** @type {Array<number | null>} */ ys) => ys.flatMap((y, j) => (y === null ? [] : [[at(plot.view.runs[j]), y]]));
+
   /** @type {object[]} */
   const series = [];
   /** @type {Array<Array<number | null>>} */
@@ -204,13 +209,13 @@ export function lineOption(plot, metric, benches, compact, sharedMagnitude = nul
     });
     const shown = plot.smoothing ? smoothedCached(plot, bench, ys, unit.factor, base) : ys;
     plotted.push(ys, shown);
-    const points = shown.map((y, j) => (byDate ? [plot.view.runs[j].date, y] : y));
+    const points = pointsOf(shown);
     // With smoothing on, the recorded values stay visible as faint dots behind the trend.
     if (plot.smoothing) {
       series.push({
         id: `${bench.key}\u0004raw`,
         type: "scatter",
-        data: ys.map((y, j) => (byDate ? [plot.view.runs[j].date, y] : y)),
+        data: pointsOf(ys),
         symbolSize: 3,
         itemStyle: { color, opacity: 0.35 },
         silent: true,
@@ -222,11 +227,12 @@ export function lineOption(plot, metric, benches, compact, sharedMagnitude = nul
       name: bench.style.label,
       type: "line",
       data: points,
-      connectNulls: false,
       symbol: "circle",
       symbolSize: 7,
-      showSymbol: plot.view.runs.length <= 40,
-      sampling: plot.view.runs.length > 800 ? "lttb" : undefined,
+      // Few enough values get a dot each, which is all there is to see of a single one.
+      showSymbol: points.length <= 40,
+      showAllSymbol: true,
+      sampling: points.length > 800 ? "lttb" : undefined,
       // Short round-capped dashes close up on noisy lines, so dashes are longer with square ends.
       lineStyle: {
         width: 1.75,
@@ -245,6 +251,9 @@ export function lineOption(plot, metric, benches, compact, sharedMagnitude = nul
       markLine: i === 0 ? markers(plot, { selection: plot.view.selected !== plot.view.runs.length - 1 }) : undefined,
     });
   }
+
+  // The crosshair snaps to the points of a chart, so every run has one, also a run no line recorded.
+  series.push({ id: "runs", type: "scatter", data: plot.view.runs.map((run) => [at(run), null]), silent: true });
 
   const range = yRange(plot.window(), plotted, log);
   // The tick step changes with every zoom, so labels read it from this object, which the zoom sync

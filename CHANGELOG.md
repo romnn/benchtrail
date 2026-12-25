@@ -9,6 +9,13 @@
 - **A rate per any unit of time, such as `ops/ms`, reads as higher is better.** Only rates per
   second did, so JMH throughput in other units showed slowdowns as improvements.
 
+- **Charts and sparklines draw every value in range.** A value whose neighboring runs had none was
+  left out, which hid most of a `splitEnvironment` split and every benchmark that runs less often
+  than the others. A line now joins its own values across those runs.
+
+- **A regression or improvement always shows the change that was judged.** The readout and the run
+  list showed the change against the previous run beside the verdict, which could point the other way.
+
 - **A metric's `unit` setting fixes the unit it is shown in.** It changed nothing before. Sizes
   convert between `KiB` and `kB` steps, and a unit the metric cannot be shown in is reported.
 

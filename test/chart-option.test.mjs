@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import * as echarts from "echarts";
 import { lineOption, sparkRange, trailOption, yRange } from "../site/benchtrail/core/chart-option.js";
 import { readConfig, suiteSettings } from "../site/benchtrail/core/config.js";
 import { buildSuite } from "../site/benchtrail/core/history.js";
@@ -24,26 +25,35 @@ const THEME = {
   series: ["#07f", "#f80", "#0aa", "#a5d", "#da0", "#c4a", "#a72", "#48b"],
 };
 
-// Twenty runs of one benchmark that regresses by 30% at run 12.
 const settings = readConfig({});
-const suite = buildSuite(
-  "main",
-  Array.from({ length: 20 }, (_, i) => ({
-    commit: { id: `c${i}`.padEnd(7, "0"), message: `commit ${i}` },
-    date: Date.UTC(2026, 0, i + 1),
-    benches: [{ name: "parse", value: i >= 12 ? 1.3 : 1, unit: "s" }],
-  })),
-  suiteSettings(settings, "main"),
-  settings.threshold,
-);
+
+/**
+ * A suite of one benchmark, with its value at each run, or null for a run that did not record it.
+ * @param {Array<number | null>} values
+ */
+const suiteOf = (values) =>
+  buildSuite(
+    "main",
+    values.map((value, i) => ({
+      commit: { id: `c${i}`.padEnd(7, "0"), message: `commit ${i}` },
+      date: Date.UTC(2026, 0, i + 1),
+      benches: value === null ? [] : [{ name: "parse", value, unit: "s" }],
+    })),
+    suiteSettings(settings, "main"),
+    settings.threshold,
+  );
+
+// Twenty runs of one benchmark that regresses by 30% at run 12.
+const suite = suiteOf(Array.from({ length: 20 }, (_, i) => (i >= 12 ? 1.3 : 1)));
 
 /**
  * @param {string} query
+ * @param {import("../site/benchtrail/core/history.js").Suite} [from]
  * @returns {import("../site/benchtrail/core/chart-option.js").Plot}
  */
-function plot(query) {
+function plot(query, from = suite) {
   const link = parseLink(query);
-  const view = buildView([suite], link);
+  const view = buildView([from], link);
   return {
     view,
     axis: link.axis,
@@ -71,10 +81,41 @@ test("a value axis snaps to a round step around the values in the zoom window", 
 
 test("the change scale plots each line relative to its first value in range", () => {
   const { option, unitLabel } = lineOption(plot("?values=change"), suite.sections[0].metrics[0], buildView([suite], parseLink("")).lines, false);
-  const series = /** @type {{ data: Array<number | null> }[]} */ (option.series);
-  assert.equal(series[0].data[0], 0);
-  assert.ok(Math.abs((series[0].data[19] ?? 0) - 30) < 1e-9);
+  const [{ data }] = /** @type {{ data: Array<[string, number]> }[]} */ (option.series);
+  assert.deepEqual(data[0], ["r0", 0]);
+  assert.ok(Math.abs(data[19][1] - 30) < 1e-9);
   assert.match(unitLabel, /^% since /);
+});
+
+test("a line draws every value, also one whose neighbouring runs did not record it", () => {
+  // What ECharts draws in the line's color, as wide as a chart beside another, for runs of which
+  // those that `recorded` names have a value.
+  const drawn = (/** @type {number} */ runs, /** @type {(i: number) => boolean} */ recorded) => {
+    const sparse = suiteOf(Array.from({ length: runs }, (_, i) => (recorded(i) ? 1 + (i % 7) / 100 : null)));
+    const shared = plot("?runs=all", sparse);
+    const { option } = lineOption(shared, sparse.sections[0].metrics[0], shared.view.lines, false);
+    const chart = echarts.init(null, null, { renderer: "svg", ssr: true, width: 536, height: 300 });
+    chart.setOption(/** @type {any} */ (option));
+    const paths = [...chart.renderToSVGString().matchAll(/<path d="([^"]*)"[^>]*"#07f"/g)].map(([, d]) => d);
+    chart.dispose();
+    const dots = paths.filter((d) => d.includes("A"));
+    return { segments: paths.flatMap((d) => (dots.includes(d) ? [] : (d.match(/L/g) ?? []))).length, dots: dots.length };
+  };
+  // Every fourth of 50 runs: one line through all values, with a dot at each.
+  assert.deepEqual(
+    drawn(50, (i) => i % 4 === 0),
+    { segments: 12, dots: 13 },
+  );
+  // A value at the newest run alone has no line, so its dot is all there is to see.
+  assert.deepEqual(
+    drawn(50, (i) => i === 49),
+    { segments: 0, dots: 1 },
+  );
+  // Every tenth of 1200 runs: too many for dots, and none is lost in the long history.
+  assert.deepEqual(
+    drawn(1200, (i) => i % 10 === 0),
+    { segments: 119, dots: 0 },
+  );
 });
 
 test("the trail stands a bar at each run that shifted, and a tick at every other judged run", () => {
