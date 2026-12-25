@@ -2,6 +2,7 @@
 // Every change goes through `reduce`, which returns a new link and leaves the old one as it was,
 // so the rules that change several things at once, such as switching sections, live in one place.
 
+/** @typedef {import("./history.js").Run} Run */
 /** @typedef {import("./link.js").LinkState} LinkState */
 /** @typedef {import("./link.js").RangeKey} RangeKey */
 /** @typedef {import("./link.js").Route} Route */
@@ -23,7 +24,7 @@
  *   | { type: "list", changes: Partial<RunList> }
  *   | { type: "suite", suite: string | null }
  *   | { type: "section", section: SectionRef | null }
- *   | { type: "range", range: RangeKey }
+ *   | { type: "range", range: RangeKey, runs: readonly Pick<Run, "key">[] }
  *   | { type: "metrics", metrics: Filter<string> }
  *   | { type: "dimension", key: string, filter: Filter<string> }
  *   | { type: "focus", metrics: Filter<string> | null, dimensions: ReadonlyMap<string, Filter<string>> }
@@ -58,9 +59,12 @@ export function reduce(link, action) {
       return { ...link, ...sectionDefaults(), route: sectionRoute(link.route), suite: action.suite, section: null };
     case "section":
       return { ...link, ...sectionDefaults(), route: sectionRoute(link.route), section: action.section };
-    // A window names runs inside the range, so a new range shows all of it.
-    case "range":
-      return { ...link, range: action.range, window: { kind: "full" } };
+    // A new range shows all of its `runs`, and lets go of a selected run that is not one of them.
+    case "range": {
+      const { run } = link;
+      const kept = run.kind === "at" && action.runs.some(({ key }) => key === run.key);
+      return { ...link, range: action.range, window: { kind: "full" }, run: kept ? run : { kind: "latest" } };
+    }
     case "metrics":
       return { ...link, metrics: action.metrics };
     case "dimension": {

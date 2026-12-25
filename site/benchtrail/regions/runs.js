@@ -1,4 +1,4 @@
-// The run list: every run in range on a page of its own, searchable and sortable by any line's
+// The run list: every run of the suite on a page of its own, searchable and sortable by any line's
 // change; the overview links to it.
 
 import { formatDateTime, formatValue } from "../core/format.js";
@@ -23,7 +23,7 @@ export function runsRegion(page) {
 
   function render() {
     const listed = page.link.route.kind === "runs";
-    const count = page.view.runs.length;
+    const count = page.suite.runs.length;
     document
       .getElementById("runs-link")
       .replaceChildren(
@@ -54,7 +54,7 @@ export function runsRegion(page) {
     const sort = list.sort;
     const sortLine = sort && page.view.lines.find((b) => b.slug === sort.line);
 
-    // The list shows every run in range, or, when the reader asks, only those in the zoom window.
+    // The list shows every run, or, when the reader asks, only those in the zoom window.
     const { first, last } = page.zoomWindow();
     const zoomed = first > 0 || last < page.view.runs.length - 1;
     const windowed = zoomed && list.inWindow;

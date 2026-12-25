@@ -12,6 +12,12 @@
 - **A metric's `unit` setting fixes the unit it is shown in.** It changed nothing before. Sizes
   convert between `KiB` and `kB` steps, and a unit the metric cannot be shown in is reported.
 
+- **A link keeps showing the run and window it names.** Once they were older than the shown range,
+  50 runs by default, the page opened on the newest run and dropped them from the address. The range
+  now widens to hold them.
+
+- **The "All runs" page lists and searches every run.** It listed only the runs in the range.
+
 ## v0.5.5
 
 - **Benchmarks that share a label are told apart by the values that differ between them.** The

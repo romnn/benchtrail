@@ -5,7 +5,7 @@ import { formatDate } from "../core/format.js";
 import { safeUrl } from "../core/history.js";
 import { AXES, admits, RANGES, SCALES, SMOOTHING } from "../core/link.js";
 import { only } from "../core/selection.js";
-import { colorable, DASHES, dashable, SLOTS, sectionRef } from "../core/view.js";
+import { colorable, DASHES, dashable, rangeRuns, SLOTS, sectionRef } from "../core/view.js";
 import { h, icon, lineKey } from "../dom.js";
 
 const READOUTS = [
@@ -108,7 +108,9 @@ export function headerRegion(page) {
   }
 
   function renderFilters() {
-    segmented("range", RANGES, page.link.range ?? page.view.suite.settings.range, (key) => page.dispatch({ type: "range", range: key }));
+    segmented("range", RANGES, page.link.range ?? page.view.suite.settings.range, (key) =>
+      page.dispatch({ type: "range", range: key, runs: rangeRuns(page.suite, key) }),
+    );
     segmented("scale", SCALES, page.link.scale, (key) => page.dispatch({ type: "set", changes: { scale: key } }));
     // The window names runs, so a change of axis keeps the same runs in view.
     segmented("axis", AXES, page.link.axis, (key) => page.dispatch({ type: "set", changes: { axis: key } }));

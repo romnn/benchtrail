@@ -91,9 +91,10 @@ test("switching suite or section starts the section's choices afresh", () => {
   assert.equal(formatLink(reduce(parseLink("?chart=time&suite=A"), { type: "suite", suite: "B" })), "suite=B");
 });
 
-test("a new range shows all of it", () => {
-  const zoomed = parseLink("?from=a&to=b");
-  assert.deepEqual(reduce(zoomed, { type: "range", range: "30" }).window, { kind: "full" });
+test("a new range shows all of it, and keeps the selected run only when it holds it", () => {
+  const zoomed = parseLink("?from=a&to=b&run=b");
+  assert.equal(formatLink(reduce(zoomed, { type: "range", range: "30", runs: [{ key: "a" }, { key: "b" }] })), "runs=30&run=b");
+  assert.equal(formatLink(reduce(zoomed, { type: "range", range: "30", runs: [{ key: "c" }] })), "runs=30");
 });
 
 test("a selection of every current value stays a list, so later values stay out of it", () => {

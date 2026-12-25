@@ -94,7 +94,7 @@ export const DASHES = /** @type {const} */ (["solid", "dashed", "dotted"]);
  * @typedef {object} View
  * @property {Suite} suite
  * @property {Section} section
- * @property {Run[]} runs the runs in range, oldest first
+ * @property {Run[]} runs the runs in range, or every run on the run list's page, oldest first
  * @property {number} offset the index of the first run in range among the suite's runs
  * @property {Line[]} lines
  * @property {Line[]} judged the lines of stable metrics, the only ones the change timeline and the movers table count
@@ -239,8 +239,10 @@ export function smoothingWindow(suite, link) {
 // - a dimension filter outside the section is dropped;
 // - a color or dash choice the pivot cannot honor is dropped;
 // - an explicit smoothing window equal to the suite's default follows the default;
-// - a selected run outside the range follows the newest run;
-// - a window that names runs outside the range is clipped, and one covering it all is dropped.
+// - the range widens to hold the selected run and the window's ends, so a link keeps showing them
+//   as runs are added;
+// - a selected run the history lacks follows the newest run;
+// - a window end the history lacks is the range's end, and a window covering the range is dropped.
 /**
  * @param {readonly Suite[]} suites
  * @param {LinkState} next
@@ -270,17 +272,24 @@ export function settle(suites, next) {
 
   if (next.smoothing.kind === "explicit" && next.smoothing.window === suite.settings.smoothing) settled.smoothing = { kind: "configured" };
 
-  // Run and window
-  if (next.range === suite.settings.range) settled.range = null;
-  const runs = rangeRuns(suite, next.range ?? suite.settings.range);
+  // Range, run, and window
+  const { runs } = suite;
   const position = (/** @type {string | null} */ key) => (key === null ? -1 : runs.findIndex((run) => run.key === key));
-  if (next.run.kind === "at" && position(next.run.key) < 0) settled.run = { kind: "latest" };
+  const run = next.run.kind === "at" ? position(next.run.key) : -1;
+  const from = next.window.kind === "between" ? position(next.window.from) : -1;
+  const to = next.window.kind === "between" ? position(next.window.to) : -1;
+  const oldest = Math.min(...[run, from, to].filter((i) => i >= 0));
+  // The ranges grow up to the one of all runs, so one always reaches the oldest run named.
+  const chosen = RANGES.findIndex((range) => range.key === (next.range ?? suite.settings.range));
+  const range = /** @type {(typeof RANGES)[number]} */ (RANGES.slice(chosen).find(({ count }) => runs.length - count <= oldest));
+  settled.range = range.key === suite.settings.range ? null : range.key;
+  if (run < 0) settled.run = { kind: "latest" };
   if (next.window.kind === "between") {
-    const from = Math.max(0, position(next.window.from));
-    const to = position(next.window.to);
-    const end = to < 0 ? runs.length - 1 : to;
-    settled.window =
-      runs.length === 0 || (from === 0 && end === runs.length - 1) ? { kind: "full" } : { kind: "between", from: runs[from].key, to: runs[end].key };
+    const first = Math.max(0, runs.length - range.count);
+    const last = runs.length - 1;
+    const start = from < 0 ? first : from;
+    const end = to < 0 ? last : to;
+    settled.window = runs.length === 0 || (start === first && end === last) ? { kind: "full" } : { kind: "between", from: runs[start].key, to: runs[end].key };
   }
   return settled;
 }
@@ -440,7 +449,8 @@ function makeLine(trace, points, style, facet) {
  */
 export function buildView(suites, link) {
   const { suite, section, found } = resolveTarget(suites, link);
-  const runs = rangeRuns(suite, link.range ?? suite.settings.range);
+  // The range limits the charts, while the run list always has every run.
+  const runs = link.route.kind === "runs" ? suite.runs : rangeRuns(suite, link.range ?? suite.settings.range);
   const offset = suite.runs.length - runs.length;
   const pivot = choosePivot(section, link);
   const dimsByKey = new Map(section.dims.map((d) => [d.key, d]));
