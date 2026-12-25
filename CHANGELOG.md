@@ -12,6 +12,10 @@
 - **A metric's `unit` setting fixes the unit it is shown in.** It changed nothing before. Sizes
   convert between `KiB` and `kB` steps, and a unit the metric cannot be shown in is reported.
 
+- **A change three to seven runs after another one is marked.** A regression reverted that soon had
+  no improvement after it, and a second regression was missing. Such a change is marked once eight
+  values have been recorded from it on.
+
 - **A link keeps showing the run and window it names.** Once they were older than the shown range,
   50 runs by default, the page opened on the newest run and dropped them from the address. The range
   now widens to hold them.

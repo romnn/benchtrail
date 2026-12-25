@@ -64,6 +64,12 @@ const SHORT_BASELINE = 3;
 // The run must also start the shift itself, so a step is reported once, at its onset, with the
 // run's own change against the baseline.
 //
+// A level that lasted only CONFIRM_RUNS to MIN_BASELINE - 1 runs after a shift, as when a
+// regression is reverted, says too little about the noise around it.
+// The same comparison then runs in reverse, once the MIN_BASELINE values from the run on have
+// settled the next level: those give the noise, and the values of the brief level must stand out
+// from them.
+//
 // Noise that alternates between a few distinct levels can have no median absolute deviation at
 // all, so every confirming value must also lie beyond all but one of the baseline's values.
 // Allowing one keeps a single earlier outlier from hiding a real step.
@@ -107,32 +113,38 @@ export function detect(series, threshold) {
     const i = points[p];
     if (p > 0 && series.segment[i] !== series.segment[points[p - 1]]) regime = p;
     const before = points.slice(Math.max(regime, p - BASELINE_RUNS), p).map(value);
-    if (before.length < MIN_BASELINE) continue;
+    const settled = before.length >= MIN_BASELINE;
+    if (!settled && (before.length < CONFIRM_RUNS || !result.shifts[points[regime]])) continue;
     const base = middleOf(before);
     // A zero baseline has no relative scale, so it leaves the run unjudged.
     if (!base) continue;
-    result.baselines[i] = base;
 
     // Confirming values
     const end = /** @type {number} */ (segmentEnd.get(series.segment[i]));
+    const wanted = settled ? CONFIRM_RUNS : MIN_BASELINE;
     const after = [];
-    for (let q = p; q < points.length && points[q] <= end && after.length < CONFIRM_RUNS; q += 1) after.push(value(points[q]));
-    if (after.length < CONFIRM_RUNS && end < lastObserved) continue;
+    for (let q = p; q < points.length && points[q] <= end && after.length < wanted; q += 1) after.push(value(points[q]));
+    if (!settled && after.length < wanted) continue;
+    result.baselines[i] = base;
+    if (after.length < wanted && end < lastObserved) continue;
+    const [steady, brief] = settled ? [before, after] : [after, before];
 
     // Limit
     const level = relative(middleOf(after), base);
     const own = relative(value(i), base);
-    const sigma = (1.4826 * middleOf(before.map((x) => Math.abs(x - base)))) / Math.abs(base);
-    const spread = Math.sqrt(1 / before.length + 1 / after.length) * (1 + SHORT_BASELINE / before.length);
+    const middle = middleOf(steady);
+    const sigma = (1.4826 * middleOf(steady.map((x) => Math.abs(x - middle)))) / Math.abs(base);
+    const spread = Math.sqrt(1 / before.length + 1 / after.length) * (1 + SHORT_BASELINE / steady.length);
     const limit = Math.max(threshold, NOISE_WIDTHS * 1.25 * sigma * spread);
     if (![level, own, limit].every(Number.isFinite)) continue;
     if (Math.abs(level) <= limit || Math.abs(own) <= limit || Math.sign(own) !== Math.sign(level)) continue;
     if (after.length === 2 && !after.every((x) => Math.sign(relative(x, base)) === Math.sign(level) && Math.abs(relative(x, base)) > limit)) continue;
 
     // Range gate
-    const sorted = [...before].sort((a, b) => a - b);
-    const beyond = level > 0 ? (/** @type {number} */ x) => x > sorted[sorted.length - 2] : (/** @type {number} */ x) => x < sorted[1];
-    if (!after.every(beyond)) continue;
+    const sorted = [...steady].sort((a, b) => a - b);
+    const above = settled ? level > 0 : level < 0;
+    const beyond = above ? (/** @type {number} */ x) => x > sorted[sorted.length - 2] : (/** @type {number} */ x) => x < sorted[1];
+    if (!brief.every(beyond)) continue;
 
     // Detected shift
     regime = p;
