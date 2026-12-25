@@ -116,6 +116,20 @@ test("a rate per any unit of time is better when higher", () => {
   for (const unit of ["s", "ms/op", "ns/iter", "B/op"]) assert.equal(direction(unit), "lower", unit);
 });
 
+test("shortened labels drop what all values share, and never cut inside a number", () => {
+  const shown = (/** @type {string[]} */ ...names) =>
+    suite([names.map((name) => ({ name, value: 1, unit: "s" }))]).sections[0].dims[0].values.map((v) => v.text);
+  assert.deepEqual(shown("okta.hand-written", "oxide.hand-written"), ["okta", "oxide"]);
+  assert.deepEqual(shown("size-1", "size-2"), ["1", "2"]);
+  assert.deepEqual(shown("Vec<u8>-16", "Vec<u8>-32"), ["16", "32"]);
+  assert.deepEqual(shown("load 0.5", "load 0.75", "load 0.9"), ["0.5", "0.75", "0.9"]);
+  assert.deepEqual(shown("load .5", "load .75"), [".5", ".75"]);
+  assert.deepEqual(shown("1.5", "2.5"), ["1.5", "2.5"]);
+  assert.deepEqual(shown("0.5ms wait", "1.5ms wait"), ["0.5ms", "1.5ms"]);
+  assert.deepEqual(shown("eps 1e-3", "eps 1e-4"), ["1e-3", "1e-4"]);
+  assert.deepEqual(shown("-1", "-2"), ["-1", "-2"]);
+});
+
 test("a metric's `unit` setting fixes the unit it is shown in", () => {
   // How the last value of one metric reads, recorded in each of the units in turn.
   const shown = (units, unit) => {

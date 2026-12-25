@@ -949,7 +949,14 @@ export function valueText(dim, value) {
   return dim.byToken.get(token(value))?.text ?? value;
 }
 
-// Drops a prefix and suffix that every string value shares, cut at a delimiter, so
+// The parts of a dimension value that shortening drops or keeps whole: a delimiter, or the text
+// between two of them.
+// A dot or a minus sign inside a number, as in `0.5`, `1e-3` or `-1`, belongs to the number; a sign
+// or a leading dot starts one only after a space or another separator, so `size-1` is two parts.
+const PARTS = /(?:(?<=\d)\.(?=\d)|(?<=\d[eE])-(?=\d)|(?<=^|[\s/:_=(,])(?:-\.?|\.)(?=\d)|[^./:_\-\s])+|[./:_\-\s]/g;
+const DELIMITER = /^[./:_\-\s]$/;
+
+// Drops the parts at the start and at the end that every string value shares, up to a delimiter, so
 // `okta.hand-written` and `oxide.hand-written` read as `okta` and `oxide`.
 /**
  * @param {Array<Scalar | undefined>} values
@@ -959,27 +966,17 @@ function shortTexts(values) {
   const strings = values.filter((v) => typeof v === "string");
   const fallback = values.map((v) => (v === undefined ? "none" : String(v)));
   if (strings.length < 2 || strings.length !== values.filter((v) => v !== undefined).length) return fallback;
-  const delimiter = /[./:_\-\s]/;
 
-  let prefix = strings.reduce((common, s) => {
-    let i = 0;
-    while (i < common.length && common[i] === s[i]) i += 1;
-    return common.slice(0, i);
-  });
-  let end = prefix.length;
-  while (end > 0 && !delimiter.test(prefix[end - 1])) end -= 1;
-  prefix = prefix.slice(0, end);
-
-  let suffix = strings.reduce((common, s) => {
-    let i = 0;
-    while (i < common.length && common[common.length - 1 - i] === s[s.length - 1 - i]) i += 1;
-    return common.slice(common.length - i);
-  });
-  let start = 0;
-  while (start < suffix.length && !delimiter.test(suffix[start])) start += 1;
-  suffix = suffix.slice(start);
-
-  const short = strings.map((s) => s.slice(prefix.length, s.length - suffix.length));
+  // How many leading parts all lists share, ending with a delimiter.
+  const shared = (/** @type {string[][]} */ lists) => {
+    const [first] = lists;
+    const differs = first.findIndex((part, i) => lists.some((list) => list[i] !== part));
+    return first.slice(0, differs < 0 ? first.length : differs).findLastIndex((part) => DELIMITER.test(part)) + 1;
+  };
+  const parts = strings.map((s) => s.match(PARTS) ?? []);
+  const start = shared(parts);
+  const end = shared(parts.map((list) => [...list].reverse()));
+  const short = parts.map((list) => list.slice(start, list.length - end).join(""));
   if (short.some((s) => s.length === 0) || new Set(short).size !== strings.length) return fallback;
   let next = 0;
   return values.map((v) => (v === undefined ? "none" : short[next++]));

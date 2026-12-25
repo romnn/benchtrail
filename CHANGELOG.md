@@ -37,6 +37,12 @@
   50 runs by default, the page opened on the newest run and dropped them from the address. The range
   now widens to hold them.
 
+- **Shortened labels keep numbers whole.** Values such as `load 0.5` and `load 0.75` read as `0.5`
+  and `0.75` rather than `5` and `75`.
+
+- **Small values keep three significant digits.** A loss of 0.0004 read as `0.000`, and the ticks of
+  small changes repeated the same label.
+
 - **The "All runs" page lists and searches every run.** It listed only the runs in the range.
 
 ## v0.5.5

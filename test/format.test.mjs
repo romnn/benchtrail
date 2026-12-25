@@ -32,6 +32,17 @@ test("a value reads in the step that keeps it at one or more", () => {
   assert.equal(formatValue(1536, recorded("MB")), "1.54 GB");
 });
 
+test("a small value keeps three significant digits", () => {
+  const read = (/** @type {number} */ value) => formatValue(value, { unit: "loss", fixedUnit: false });
+  assert.equal(read(0.0004), "0.000400 loss");
+  assert.equal(read(-0.05), "-0.0500 loss");
+  assert.equal(read(0.518), "0.518 loss");
+  assert.equal(read(0), "0.00 loss");
+  // Larger values show their whole part.
+  assert.equal(read(12.345), "12.3 loss");
+  assert.equal(read(1234.5), "1,235 loss");
+});
+
 test("a heading names the unit and which way is better, leaving out a unit that repeats the name", () => {
   assert.equal(headingNote({ label: "Wall time", direction: "lower" }, "ms"), "ms, lower is better");
   // A unit equal to the name, whatever its case, would read twice.
