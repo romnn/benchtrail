@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Breaking: the Pages workflow's `page_url` output is the dashboard's address.** It was the site's
+  root, which is a 404 unless `path` is `.`, and so was the deployment's link on GitHub. A caller
+  that appended the dashboard's directory to `page_url` uses it as it is now.
+
 - **A Go benchmark with several metrics has one line per unit.** The entry github-action-benchmark
   adds for its older versions, with the rest of the output line as its unit, no longer gets a chart
   for every combination of values.

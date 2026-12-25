@@ -30,7 +30,7 @@ on:
         default: false
     outputs:
       page_url:
-        description: The address of the deployed site.
+        description: The address of the deployed dashboard.
         value: ${{ jobs.deploy.outputs.page_url }}
 
 jobs:
@@ -50,9 +50,9 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url || steps.retry-deploy.outputs.page_url }}
+      url: ${{ steps.dashboard.outputs.url }}
     outputs:
-      page_url: ${{ steps.deploy.outputs.page_url || steps.retry-deploy.outputs.page_url }}
+      page_url: ${{ steps.dashboard.outputs.url }}
     steps:
       # A called workflow cannot name the release it was called at, so it pins its own release, which
       # the release bump keeps in step.
@@ -87,3 +87,12 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           artifact_name: benchtrail-pages-${{ github.run_attempt }}
+      # The deploy reports the site's root, which holds no page when the dashboard sits below it.
+      - name: Resolve the dashboard's address
+        id: dashboard
+        env:
+          SITE: ${{ steps.deploy.outputs.page_url || steps.retry-deploy.outputs.page_url }}
+          DIRECTORY: ${{ inputs.path || inputs.benchmark-data-dir-path }}
+        run: |
+          url=$(node -p 'const url = new URL(process.env.SITE); url.pathname = path.posix.join(url.pathname, process.env.DIRECTORY, "/"); url.href')
+          echo "url=$url" >> "$GITHUB_OUTPUT"
